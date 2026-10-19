@@ -1,6 +1,6 @@
 // Carga de ejecuciones y métricas. Los consumidores ignoran campos desconocidos (contrato §1).
 export const AGENTS = ['ingestor', 'retriever', 'answerer', 'verifier', 'evaluator'];
-const ALIAS = { reranker: 'retriever' };
+const ALIAS = { reranker: 'retriever', rewriter: 'retriever' };
 export const agentOf = (ev) => {
   const a = ALIAS[ev.agent] ?? ev.agent;
   return AGENTS.includes(a) ? a : null;
@@ -25,7 +25,9 @@ export function estimateCost(ev) {
 }
 
 export async function loadRuns() {
+  const forceSample = new URLSearchParams(location.search).has('sample'); // ?sample fuerza los datos de ejemplo
   for (const [url, sample] of [['data/runs.json', false], ['data/runs.sample.json', true]]) {
+    if (forceSample && !sample) continue;
     try {
       const r = await fetch(import.meta.env.BASE_URL + url, { cache: 'no-cache' });
       if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) continue;
@@ -55,6 +57,7 @@ export function metrics(runs) {
   const evs = runs.flatMap((r) => r.events);
   const ver = evs.filter((e) => e.kind === 'verification');
   const ans = evs.filter((e) => e.kind === 'answer');
+  const sup = evs.filter((e) => e.kind === 'support_check');
   return {
     runs: runs.length, calls: calls.length, fb, err,
     fbRate: calls.length ? fb / calls.length : 0,
@@ -63,6 +66,8 @@ export function metrics(runs) {
     tokens: calls.reduce((n, c) => n + (c.prompt_tokens ?? 0) + (c.completion_tokens ?? 0), 0),
     cost: calls.reduce((n, c) => n + (estimateCost(c) ?? 0), 0),
     verPass: ver.length ? ver.filter((v) => v.passed).length / ver.length : null,
+    supPass: sup.length ? sup.filter((v) => v.passed).length / sup.length : null,
+    rewrites: evs.filter((e) => e.kind === 'rewrite').length,
     abstain: ans.length ? ans.filter((a) => a.abstained).length / ans.length : null,
     byProv,
   };

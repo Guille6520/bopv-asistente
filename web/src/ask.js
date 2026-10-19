@@ -2,6 +2,8 @@
 // o cae a un modo demo claramente marcado. El límite diario es del lado cliente (cortesía) y
 // el servidor debe imponer el suyo (responder 429).
 const API = import.meta.env.VITE_API_URL || '';
+// VITE_API_URL puede ser la raíz de la API (https://mi-api.example) o el endpoint completo (…/ask).
+const ENDPOINT = API.replace(/\/+$/, '').replace(/\/ask$/, '') + '/ask';
 export const DAILY_LIMIT = Number(import.meta.env.VITE_DAILY_LIMIT || 5);
 const KEY = 'fabrica.ask';
 const today = () => new Date().toISOString().slice(0, 10);
@@ -29,8 +31,12 @@ export async function ask(question) {
     return { demo: true, ...DEMO };
   }
   try {
-    const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question }) });
-    if (r.status === 429) return { error: 'El servidor ha alcanzado su límite diario. Vuelve mañana.' };
+    const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question }) });
+    if (r.status === 429 || r.status === 503) {
+      // El servidor explica el motivo (límite del visitante, cupo global o modelos gratuitos saturados).
+      const detail = (await r.json().catch(() => ({}))).detail;
+      return { error: detail || 'El servidor no puede responder ahora mismo. Vuelve más tarde.' };
+    }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     bump();
     return { demo: false, ...(await r.json()) };

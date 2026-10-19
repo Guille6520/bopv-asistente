@@ -216,6 +216,159 @@
       ]
     },
     {
+      "run_id": "run-2026-10-20-e5",
+      "started_at": "2026-10-20T08:20:15Z",
+      "question": "¿Cuántas plazas convoca la oferta pública de empleo de la Ertzaintza?",
+      "events": [
+        {
+          "run_id": "run-2026-10-20-e5",
+          "ts": "2026-10-20T08:20:15.000Z",
+          "agent": "retriever",
+          "kind": "retrieval",
+          "query": "plazas oferta pública empleo Ertzaintza",
+          "top_k": 5,
+          "latency_ms": 205,
+          "hits": [
+            {
+              "act_id": "2026/05/1877",
+              "chunk_id": "2026/05/1877#0",
+              "score": 0.41
+            }
+          ]
+        },
+        {
+          "run_id": "run-2026-10-20-e5",
+          "ts": "2026-10-20T08:20:15.600Z",
+          "agent": "answerer",
+          "kind": "llm_call",
+          "role": "answer",
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "status": "ok",
+          "error": null,
+          "latency_ms": 1020,
+          "prompt_tokens": 1380,
+          "completion_tokens": 58,
+          "attempt": 1
+        },
+        {
+          "run_id": "run-2026-10-20-e5",
+          "ts": "2026-10-20T08:20:16.700Z",
+          "agent": "answerer",
+          "kind": "answer",
+          "question": "¿Cuántas plazas convoca la oferta pública de empleo de la Ertzaintza?",
+          "abstained": true,
+          "citations": [],
+          "latency_ms": 1800
+        },
+        {
+          "run_id": "run-2026-10-20-e5",
+          "ts": "2026-10-20T08:20:17.000Z",
+          "agent": "rewriter",
+          "kind": "rewrite",
+          "original": "¿Cuántas plazas convoca la oferta pública de empleo de la Ertzaintza?",
+          "rewritten": "número de plazas convocadas oferta empleo público Ertzaintza 2026 decreto",
+          "latency_ms": 540
+        },
+        {
+          "run_id": "run-2026-10-20-e5",
+          "ts": "2026-10-20T08:20:17.700Z",
+          "agent": "retriever",
+          "kind": "retrieval",
+          "query": "número de plazas convocadas oferta empleo público Ertzaintza 2026 decreto",
+          "top_k": 12,
+          "latency_ms": 318,
+          "hits": [
+            {
+              "act_id": "2026/09/4012",
+              "chunk_id": "2026/09/4012#0",
+              "score": 0.77
+            },
+            {
+              "act_id": "2026/09/4013",
+              "chunk_id": "2026/09/4013#1",
+              "score": 0.66
+            },
+            {
+              "act_id": "2026/05/1877",
+              "chunk_id": "2026/05/1877#2",
+              "score": 0.41
+            }
+          ]
+        },
+        {
+          "run_id": "run-2026-10-20-e5",
+          "ts": "2026-10-20T08:20:18.500Z",
+          "agent": "answerer",
+          "kind": "llm_call",
+          "role": "answer",
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "status": "ok",
+          "error": null,
+          "latency_ms": 1890,
+          "prompt_tokens": 3920,
+          "completion_tokens": 171,
+          "attempt": 1
+        },
+        {
+          "run_id": "run-2026-10-20-e5",
+          "ts": "2026-10-20T08:20:20.600Z",
+          "agent": "verifier",
+          "kind": "verification",
+          "claims_total": 3,
+          "claims_supported": 3,
+          "passed": true,
+          "latency_ms": 610
+        },
+        {
+          "run_id": "run-2026-10-20-e5",
+          "ts": "2026-10-20T08:20:21.500Z",
+          "agent": "verifier",
+          "kind": "support_check",
+          "passed": false,
+          "reason": "La cita habla de plazas de 2025, no de la convocatoria de 2026.",
+          "latency_ms": 1240
+        },
+        {
+          "run_id": "run-2026-10-20-e5",
+          "ts": "2026-10-20T08:20:22.900Z",
+          "agent": "answerer",
+          "kind": "llm_call",
+          "role": "answer",
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "status": "ok",
+          "error": null,
+          "latency_ms": 1760,
+          "prompt_tokens": 4010,
+          "completion_tokens": 160,
+          "attempt": 1
+        },
+        {
+          "run_id": "run-2026-10-20-e5",
+          "ts": "2026-10-20T08:20:24.800Z",
+          "agent": "verifier",
+          "kind": "support_check",
+          "passed": true,
+          "reason": "Las citas respaldan la cifra y contestan lo preguntado.",
+          "latency_ms": 1130
+        },
+        {
+          "run_id": "run-2026-10-20-e5",
+          "ts": "2026-10-20T08:20:26.100Z",
+          "agent": "answerer",
+          "kind": "answer",
+          "question": "¿Cuántas plazas convoca la oferta pública de empleo de la Ertzaintza?",
+          "abstained": false,
+          "citations": [
+            "2026/09/4012"
+          ],
+          "latency_ms": 11800
+        }
+      ]
+    },
+    {
       "run_id": "run-2026-10-19-d4",
       "started_at": "2026-10-19T11:30:00Z",
       "question": null,
@@ -224,27 +377,11 @@
           "run_id": "run-2026-10-19-d4",
           "ts": "2026-10-19T11:30:00.000Z",
           "agent": "ingestor",
-          "kind": "retrieval",
-          "query": "ingesta BOPV 2026-10 (es)",
-          "top_k": 0,
-          "latency_ms": 5400,
-          "hits": [
-            {
-              "act_id": "2026/10/4201",
-              "chunk_id": "2026/10/4201#0",
-              "score": 1
-            },
-            {
-              "act_id": "2026/10/4202",
-              "chunk_id": "2026/10/4202#1",
-              "score": 1
-            },
-            {
-              "act_id": "2026/10/4203",
-              "chunk_id": "2026/10/4203#2",
-              "score": 1
-            }
-          ]
+          "kind": "ingest",
+          "lang": "es",
+          "period": "2026-10",
+          "acts": 312,
+          "latency_ms": 5400
         },
         {
           "run_id": "run-2026-10-19-d4",
