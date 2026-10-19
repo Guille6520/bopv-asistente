@@ -52,6 +52,6 @@ Cada pregunta ocupa una línea del JSONL, así que cuida que cada línea siga si
 
 ## Qué no cubre esta batería
 
-- Solo hay disposiciones de septiembre de 2026 y en castellano. Esta batería no mide el euskera.
+- Solo hay disposiciones de septiembre de 2026 y en castellano. El euskera queda fuera del proyecto a propósito.
 - Las preguntas salen del texto de las disposiciones. No incluyen las ambiguas ni las mal formuladas que hará un usuario real.
 - Con 50 preguntas, cada una pesa un 2 %. Presenta las tasas como «x de 50» y no como porcentajes con decimales.

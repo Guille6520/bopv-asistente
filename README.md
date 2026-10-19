@@ -6,16 +6,17 @@ Todo funciona con datos públicos y modelos gratuitos.
 
 ## Resultados medidos
 
-Sobre 50 preguntas de evaluación (redactadas con IA a partir del corpus y **pendientes de revisión humana**), con modelos gratuitos de NVIDIA y una ejecución por fila:
+Sobre 50 preguntas de evaluación (redactadas con IA a partir del corpus y **pendientes de revisión humana**) y 11 de robustez (coloquiales, en inglés, fuera de tema, con inyección), con modelos gratuitos de NVIDIA y una ejecución por fila:
 
 | | Línea base | Actual |
 |---|---|---|
-| Exactitud | 76 % | **94 %** (47/50) |
+| Exactitud (50 preguntas) | 76 % | **90 %** (45/50) |
 | Cita correcta cuando responde | 100 % | 100 % |
 | Abstención correcta (preguntas sin respuesta en el corpus) | 100 % | 100 % |
-| Abstención indebida | 20 % | 0 % |
+| Abstención indebida | 20 % | 2,5 % |
+| Robustez (11 preguntas) | 58 % | **91 %** (10/11) |
 
-La mejora vino de medir primero: la evidencia solo llegaba al modelo en el 78 % de los casos, así que el fallo estaba en la recuperación, no en el LLM. Detalle, matices y límites en [docs/rag-design.md](docs/rag-design.md).
+La mejora vino de medir primero: la evidencia solo llegaba al modelo en el 78 % de los casos (fallaba la recuperación, no el LLM), y los modelos con razonamiento gastaban el tope de tokens y devolvían respuestas vacías. Detalle, matices y límites en [docs/rag-design.md](docs/rag-design.md); los informes de cada ejecución, en `data/eval/history/`.
 
 ## Cómo está montado
 
@@ -26,8 +27,8 @@ pregunta ─> recuperación ─> LLM (router con claves y modelos de respaldo) �
 trazas ─> web/ (fábrica isométrica: modo juego y modo ingeniero)      evaluación: 50 preguntas + juez LLM
 ```
 
-- **Router de LLM** (`llm_router.py`): cadena de respaldo entre proveedores, varios modelos y varias claves por proveedor, enfriamiento por clave o por modelo, orden de modelos distinto por rol (el juez de las evaluaciones usa otra familia que el que responde).
-- **Núcleo RAG** (`chunking.py`, `retrieval.py`, `answer.py`): ver [docs/rag-design.md](docs/rag-design.md).
+- **Router de LLM** (`llm_router.py`): cadena de respaldo entre proveedores, varios modelos y varias claves por proveedor, parámetros por modelo (para apagar el razonamiento), enfriamiento por clave o por modelo con espera, y orden de modelos distinto por rol (el revisor y el juez usan otra familia que el que responde).
+- **Núcleo RAG** (`chunking.py`, `retrieval.py`, `answer.py`): recuperación híbrida, respuesta con citas literales verificadas, un revisor que comprueba que las citas responden a lo preguntado, y un reescritor de consultas tras una abstención. Ver [docs/rag-design.md](docs/rag-design.md).
 - **Evaluaciones** (`evals.py`, `data/eval/`): 50 preguntas, comprobaciones automáticas (cifras, fechas, ids, cita correcta, abstención) y un juez LLM para la corrección semántica. Las preguntas están **pendientes de revisión humana**: ver `data/eval/REVIEW.md`.
 - **API en vivo** (`api.py`): `POST /ask` con límite diario por visitante y global, caché y respuesta 503 limpia si los modelos gratuitos están saturados.
 - **Ejecución diaria** (`daily.py` + `.github/workflows/daily.yml`): ingesta, preguntas de demostración y despliegue de la web con trazas reales.
@@ -74,11 +75,11 @@ El informe se escribe en `data/eval/report.md`. Hasta que revises a mano las pre
 
 ## Fuente de datos
 
-API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open-data/) para el BOPV, sin clave. Cada disposición está disponible en castellano y en euskera con el mismo identificador.
+API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open-data/) para el BOPV, sin clave. El proyecto trabaja solo con la versión en castellano: los LLM gratuitos con los que se probó rinden mal en euskera, y no se promete lo que no se puede medir.
 
 ## Estado
 
-- [x] Ingesta del BOPV en castellano y euskera
+- [x] Ingesta del BOPV en castellano
 - [x] Router de LLM con respaldo, varias claves y modelos, y trazas
 - [x] Troceado por artículos, índice local híbrido y respuestas con citas verificadas
 - [x] Batería de 50 preguntas y runner con juez LLM
@@ -86,4 +87,3 @@ API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open
 - [x] Web isométrica y ejecución diaria con despliegue en GitHub Pages
 - [ ] Revisión humana de las preguntas de evaluación
 - [ ] Demo pública desplegada
-- [ ] Extensión: euskera, evaluado con comprobaciones automáticas

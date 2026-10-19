@@ -1,4 +1,4 @@
-"""Descarga las disposiciones del BOPV en castellano y euskera y las guarda como JSONL."""
+"""Descarga las disposiciones del BOPV y las guarda como JSONL (por defecto solo en castellano)."""
 import argparse
 import json
 import time
@@ -103,7 +103,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--year", type=int, required=True)
     parser.add_argument("--month", type=int, required=True)
-    parser.add_argument("--langs", nargs="+", choices=LANGS, default=["es", "eu"])
+    parser.add_argument("--langs", nargs="+", choices=LANGS, default=["es"])
     parser.add_argument("--out", type=Path, default=Path("data/raw"))
     args = parser.parse_args()
 

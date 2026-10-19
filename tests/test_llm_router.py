@@ -150,3 +150,46 @@ def test_raises_when_everything_fails(tmp_path):
     with pytest.raises(AllProvidersFailed) as error:
         router.complete("answer", MESSAGES, agent="test")
     assert len(error.value.attempts) == 2
+
+
+def test_waits_for_the_soonest_cooldown_instead_of_failing(monkeypatch, tmp_path):
+    import bopv_assistant.llm_router as module
+    slept = []
+    monkeypatch.setattr(module.time, "sleep", lambda seconds: slept.append(seconds))
+    router = make_router(lambda request: ok(), tmp_path)
+    # Todo enfriándose durante 2 s (límites de velocidad): debe esperar y luego responder, no fallar al instante.
+    for name, provider in PROVIDERS.items():
+        router._cooldown_until[(name, provider.models[0], None)] = module.time.monotonic() + 2
+    # Con el sleep simulado el tiempo no avanza: el enfriamiento se levanta al esperar.
+    monkeypatch.setattr(module.time, "sleep", lambda seconds: (slept.append(seconds), router._cooldown_until.clear()))
+    assert router.complete("answer", MESSAGES, agent="test").text == "respuesta"
+    assert len(slept) == 1 and 0 < slept[0] <= 3
+
+
+def test_error_message_says_cooling_instead_of_no_key(monkeypatch, tmp_path):
+    import bopv_assistant.llm_router as module
+    router = make_router(lambda request: ok(), tmp_path)
+    for name, provider in PROVIDERS.items():
+        router._cooldown_until[(name, provider.models[0], None)] = module.time.monotonic() + 999
+    with pytest.raises(AllProvidersFailed, match="enfriamiento"):
+        router.complete("answer", MESSAGES, agent="test")
+
+
+def test_per_model_params_are_sent_only_to_that_model(monkeypatch, tmp_path):
+    monkeypatch.setenv("TEST_MODEL_AS", "think,plain")
+    monkeypatch.setenv("TEST_MODEL_A_PARAMS", json.dumps({"think": {"chat_template_kwargs": {"enable_thinking": False}}}))
+    bodies = {}
+
+    def handler(request):
+        body = json.loads(request.content)
+        bodies[body["model"]] = body
+        return httpx.Response(429) if body["model"] == "think" else ok()
+
+    make_router(handler, tmp_path).complete("answer", MESSAGES, agent="test")
+    assert bodies["think"]["chat_template_kwargs"] == {"enable_thinking": False}
+    assert "chat_template_kwargs" not in bodies["plain"]
+
+
+def test_bad_params_json_is_ignored(monkeypatch, tmp_path):
+    monkeypatch.setenv("TEST_MODEL_A_PARAMS", "{no es json")
+    assert make_router(lambda request: ok(), tmp_path).complete("answer", MESSAGES, agent="test").provider == "a"
