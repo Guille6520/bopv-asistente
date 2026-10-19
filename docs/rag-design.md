@@ -58,6 +58,8 @@ La bajada de unos 2 puntos en las 50 preguntas es el precio del revisor y de usa
 
 Lectura honesta de esa última subida: la escalada resolvió dos abstenciones (q10, q33); el arreglo del comprobador de cifras (`2 500 €` no se reconocía como `2500`) corrige un error de **medición**, no del asistente (q29 ya respondía bien). Los 3 fallos que quedan: q32 es un fallo real (respuesta vaga pese a tener el fragmento en el contexto); q13 y q24 aciertan lo que se pregunta pero omiten una cifra secundaria que la pregunta de evaluación exigía, así que probablemente son preguntas mal planteadas y se decidirán en la revisión humana. Cada fila es una sola ejecución con modelos que no son deterministas: las diferencias de un punto no son significativas. Los informes completos están en `data/eval/history/`.
 
+Con un corpus tres veces mayor (agosto, septiembre y octubre de 2026: 534 disposiciones frente a 166; carpeta `data/raw_big/`, variable `BOPV_DATA_GLOB`) la batería de 50 dio **47/50 (94 %)**, dentro del rango de variabilidad: no se aprecia degradación al triplicar los distractores. Es una prueba modesta (tres meses, preguntas todas de septiembre): con años de boletines habrá que volver a medir.
+
 Sesgo conocido: las preguntas las redactó una IA a partir del propio corpus, así que se parecen léxicamente a los textos y la recuperación sale más optimista que con preguntas de usuarios reales.
 
 ## Respuesta y verificación (`answer.py`)

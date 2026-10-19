@@ -69,7 +69,7 @@ Repetir las evaluaciones (unos 8 minutos con modelos reales):
 
 - Los modelos no son deterministas: la versión final dio 45, 47 y 46 de 50 en tres ejecuciones idénticas (media 92 %). Diferencias de un par de puntos entre versiones no son significativas.
 - Las preguntas de evaluación salen del propio corpus: se parecen léxicamente a los textos y la recuperación sale optimista.
-- El corpus es solo septiembre de 2026 (unas 3.800 disposiciones en fragmentos). Con más meses habrá que reevaluar.
+- El corpus por defecto es solo septiembre de 2026 (166 disposiciones, ~3.800 fragmentos). Con tres meses (534 disposiciones) la batería dio 94 %, sin degradación apreciable; con años de boletines habrá que reevaluar. Para probarlo: `BOPV_DATA_GLOB="data/raw_big/*.es.jsonl"`.
 - Preguntas con inyección de instrucciones: el asistente se abstiene aunque la parte legítima sea respondible (seguro, pero poco útil).
 - Preguntas de contar o sumar (p. ej. «qué modalidad tiene más vocales»): suele abstenerse.
 - El euskera está fuera a propósito.
