@@ -1,0 +1,55 @@
+# Despliegue (gratis)
+
+Arquitectura: web estática en GitHub Pages + una API opcional para las preguntas en vivo. Si la API cae, la web sigue enseñando las ejecuciones guardadas.
+
+```
+GitHub Actions (cron diario)
+  ├─ ingesta del BOPV + preguntas de demostración con modelos reales  ──> trazas JSONL
+  ├─ web/scripts/build-runs.mjs: trazas ──> web/public/data/runs.json
+  └─ npm run build ──> GitHub Pages (estáticos, coste 0)
+
+Visitante ──> web estática (replay de ejecuciones reales)
+          └─> POST /ask a la API (límite diario, caché, 503 limpio si los modelos están saturados)
+```
+
+## 1. Subir el repositorio a GitHub
+
+```bash
+git remote add origin https://github.com/<tu-usuario>/bopv-asistente.git
+git push -u origin main
+```
+
+## 2. Secreto y Pages
+
+1. Repositorio → Settings → Secrets and variables → Actions → **New repository secret**: nombre `NVIDIA_API_KEYS`, valor las claves separadas por comas.
+2. Settings → Pages → Source: **GitHub Actions**.
+3. (Opcional, cuando exista la API) Settings → Secrets and variables → Actions → pestaña *Variables* → `VITE_API_URL` con la URL pública de la API.
+4. Actions → «Ejecución diaria y despliegue» → **Run workflow**. Tarda unos 10-20 minutos la primera vez (descarga el modelo de embeddings y construye el índice).
+
+## 3. API en vivo (opcional)
+
+Cualquier alojamiento de Python gratuito sirve (Hugging Face Spaces con Docker, Render, Fly.io…). Arranque:
+
+```bash
+uvicorn bopv_assistant.api:app --host 0.0.0.0 --port 8000
+```
+
+Variables de entorno de la API:
+
+| Variable | Por defecto | Para qué |
+|---|---|---|
+| `NVIDIA_API_KEYS`, `NVIDIA_MODELS` | — | Claves y modelos (igual que en `.env`) |
+| `DAILY_LIMIT_PER_IP` | 5 | Preguntas al día por visitante (se guarda solo un hash de la IP) |
+| `DAILY_LIMIT_GLOBAL` | 300 | Tope diario total: protege las cuotas gratuitas |
+| `CACHE_TTL_HOURS` | 24 | Una pregunta repetida se sirve de caché y no gasta cupo |
+| `ALLOWED_ORIGINS` | localhost | Orígenes CORS permitidos: pon la URL de tu web |
+| `API_DB_PATH` | `data/api.sqlite` | Contadores y caché |
+
+La API necesita el índice (`data/index/`) y los datos (`data/raw/`): en el primer arranque ejecuta `python -m bopv_assistant.ingest` y una pregunta de prueba con `python -m bopv_assistant.ask` para que se construya. Los alojamientos gratuitos suelen borrar el disco al reiniciar: conviene reconstruirlo en el arranque.
+
+## Antes de publicar
+
+- **Privacidad:** las trazas contienen la pregunta (`answer.question`, `retrieval.query`). Publica solo trazas de la ejecución diaria (preguntas tuyas de demostración), nunca las de la API en vivo, que llevan preguntas de visitantes. El workflow diario ya las separa porque corre en su propia máquina.
+- Lee los términos de uso del servicio de prueba de NVIDIA (*API Trial Terms*) para confirmar que una demo pública de portafolio entra.
+- Comprueba que `data/eval/report.md` refleja una ejecución real y que has revisado a mano una muestra de las preguntas (ver `data/eval/REVIEW.md`).
+- Rota las claves que hayan pasado por un chat, un commit o una captura.

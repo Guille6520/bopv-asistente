@@ -3,3 +3,6 @@ __pycache__/
 data/*
 !data/eval/
 .env
+.env.*
+!.env.example
+data/eval/last_run.log

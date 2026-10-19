@@ -20,6 +20,7 @@ const ROLE = {
 
 function describe(ev) {
   switch (ev.kind) {
+    case 'ingest': return `Descarga ${nf.format(ev.acts ?? 0)} disposiciones (${ev.lang ?? 'es'}, ${ev.period ?? ''}) en ${ms(ev.latency_ms)}.`;
     case 'retrieval': return `Busca «${ev.query ?? ''}» y recupera ${ev.hits?.length ?? 0} fragmentos en ${ms(ev.latency_ms)}.`;
     case 'llm_call': {
       const base = `Llama a ${ev.provider}/${ev.model} (intento ${ev.attempt ?? 1})`;

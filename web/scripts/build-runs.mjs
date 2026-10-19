@@ -37,7 +37,10 @@ const runs = [...byRun.entries()].map(([run_id, events]) => {
   events.sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
   const answer = events.find((e) => e.kind === 'answer');
   return { run_id, started_at: events[0].ts, question: answer?.question ?? events.find((e) => e.query)?.query ?? null, events };
-}).sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at)).slice(-maxRuns);
+})
+  // Las ejecuciones que solo tienen eval_result (p. ej. la batería con el stub) no mueven ninguna máquina.
+  .filter((r) => r.events.some((e) => ['ingest', 'retrieval', 'llm_call', 'answer'].includes(e.kind)))
+  .sort((a, b) => Date.parse(a.started_at) - Date.parse(b.started_at)).slice(-maxRuns);
 
 fs.mkdirSync(path.dirname(outFile), { recursive: true });
 fs.writeFileSync(outFile, JSON.stringify({ sample: false, generated_at: new Date().toISOString(), runs }));

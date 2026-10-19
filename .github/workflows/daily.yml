@@ -1,0 +1,72 @@
+name: Ejecución diaria y despliegue
+
+# Descarga el BOPV del mes, responde las preguntas de demostración con modelos reales, convierte las
+# trazas en web/public/data/runs.json y publica la web estática en GitHub Pages con esos datos reales.
+on:
+  schedule:
+    - cron: "17 5 * * *"   # 05:17 UTC (evita el minuto 0, que va saturado)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Caché del modelo de embeddings
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache
+          key: embeddings-${{ hashFiles('bopv_assistant/retrieval.py') }}
+
+      - run: pip install -r requirements.txt
+
+      - name: Ingesta y preguntas de demostración
+        env:
+          NVIDIA_API_KEYS: ${{ secrets.NVIDIA_API_KEYS }}
+          NVIDIA_MODELS: openai/gpt-oss-20b,nvidia/nemotron-3-super-120b-a12b,nvidia/nemotron-3.5-lightning-30b-a3b
+        run: python -m bopv_assistant.daily --questions 5
+
+      - name: Construir la web con las trazas reales
+        working-directory: web
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+        run: |
+          npm ci
+          node scripts/build-runs.mjs --max 100 --out public/data/runs.json
+          npm run build
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
