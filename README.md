@@ -4,6 +4,19 @@ Asistente de preguntas y respuestas sobre el Boletín Oficial del País Vasco (B
 
 Todo funciona con datos públicos y modelos gratuitos.
 
+## Resultados medidos
+
+Sobre 50 preguntas de evaluación (redactadas con IA a partir del corpus y **pendientes de revisión humana**), con modelos gratuitos de NVIDIA y una ejecución por fila:
+
+| | Línea base | Actual |
+|---|---|---|
+| Exactitud | 76 % | **94 %** (47/50) |
+| Cita correcta cuando responde | 100 % | 100 % |
+| Abstención correcta (preguntas sin respuesta en el corpus) | 100 % | 100 % |
+| Abstención indebida | 20 % | 0 % |
+
+La mejora vino de medir primero: la evidencia solo llegaba al modelo en el 78 % de los casos, así que el fallo estaba en la recuperación, no en el LLM. Detalle, matices y límites en [docs/rag-design.md](docs/rag-design.md).
+
 ## Cómo está montado
 
 ```

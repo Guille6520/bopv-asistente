@@ -33,6 +33,16 @@ Primera batería real (50 preguntas, modelos de NVIDIA, k=6): **76 % de exactitu
 
 Trocear más pequeño (450 o 700 caracteres) no mejora la recuperación a igual k (72-80 % con k=6); solo reduce el contexto a igual recuperación, a costa de reindexar (10.400 fragmentos tardan ~8 min en CPU). Se descartó. Cambios aplicados: `TOP_K = 14` y un reintento de reparación (`MAX_REPAIRS = 1`): si las citas no son literales, se le devuelve al modelo el error para que las corrija en lugar de abstenerse de inmediato. Los resultados de antes y después están en `data/eval/history/`.
 
+### Evolución de la exactitud (50 preguntas, una ejecución por fila)
+
+| Versión | Exactitud | Abstención indebida | Cita correcta al responder | Abstención correcta |
+|---|---|---|---|---|
+| Línea base (k=6) | 76 % (38/50) | 20 % (8/40) | 100 % | 100 % |
+| k=14 + reintento de reparación | 88 % (44/50) | 8 % (3/40) | 100 % | 100 % |
+| + escalada a k=30 si el modelo se abstiene, + arreglo del comprobador de cifras | **94 % (47/50)** | 0 % (0/40) | 100 % | 100 % |
+
+Lectura honesta de esa última subida: la escalada resolvió dos abstenciones (q10, q33); el arreglo del comprobador de cifras (`2 500 €` no se reconocía como `2500`) corrige un error de **medición**, no del asistente (q29 ya respondía bien). Los 3 fallos que quedan: q32 es un fallo real (respuesta vaga pese a tener el fragmento en el contexto); q13 y q24 aciertan lo que se pregunta pero omiten una cifra secundaria que la pregunta de evaluación exigía, así que probablemente son preguntas mal planteadas y se decidirán en la revisión humana. Cada fila es una sola ejecución con modelos que no son deterministas: las diferencias de un punto no son significativas. Los informes completos están en `data/eval/history/`.
+
 Sesgo conocido: las preguntas las redactó una IA a partir del propio corpus, así que se parecen léxicamente a los textos y la recuperación sale más optimista que con preguntas de usuarios reales.
 
 ## Respuesta y verificación (`answer.py`)

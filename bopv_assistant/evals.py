@@ -80,12 +80,17 @@ def normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text)
 
 
+def _collapse_thousands(text: str) -> str:
+    """Los miles con espacio, punto o espacio fino (2 500, 2.500) quedan como 2500."""
+    return re.sub(r"(?<=\d) (?=\d{3}(?!\d))", "", text)
+
+
 def check_must_contain(text: str, must: list[str]) -> list[str]:
     """Devuelve los requisitos no cumplidos. Cada requisito admite alternativas separadas por '|'."""
-    haystack = normalize(text)
+    haystack = _collapse_thousands(normalize(text))
     missing = []
     for requirement in must:
-        if not any(normalize(alt) in haystack for alt in requirement.split("|")):
+        if not any(_collapse_thousands(normalize(alt)) in haystack for alt in requirement.split("|")):
             missing.append(requirement)
     return missing
 
