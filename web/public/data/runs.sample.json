@@ -1,0 +1,319 @@
+{
+  "sample": true,
+  "generated_at": "2026-10-19T12:00:00Z",
+  "runs": [
+    {
+      "run_id": "run-2026-10-19-a1",
+      "started_at": "2026-10-19T08:00:02Z",
+      "question": "¿Cuándo termina el plazo de las ayudas a la contratación indefinida de 2026?",
+      "events": [
+        {
+          "run_id": "run-2026-10-19-a1",
+          "ts": "2026-10-19T08:00:02.000Z",
+          "agent": "retriever",
+          "kind": "retrieval",
+          "query": "plazo ayudas contratación indefinida 2026",
+          "top_k": 5,
+          "latency_ms": 212,
+          "hits": [
+            {
+              "act_id": "2026/09/3901",
+              "chunk_id": "2026/09/3901#0",
+              "score": 0.82
+            },
+            {
+              "act_id": "2026/09/3744",
+              "chunk_id": "2026/09/3744#1",
+              "score": 0.71
+            },
+            {
+              "act_id": "2026/08/3512",
+              "chunk_id": "2026/08/3512#2",
+              "score": 0.64
+            }
+          ]
+        },
+        {
+          "run_id": "run-2026-10-19-a1",
+          "ts": "2026-10-19T08:00:02.900Z",
+          "agent": "answerer",
+          "kind": "llm_call",
+          "role": "answer",
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "status": "ok",
+          "error": null,
+          "latency_ms": 1480,
+          "prompt_tokens": 2310,
+          "completion_tokens": 186,
+          "attempt": 1
+        },
+        {
+          "run_id": "run-2026-10-19-a1",
+          "ts": "2026-10-19T08:00:04.400Z",
+          "agent": "verifier",
+          "kind": "verification",
+          "claims_total": 3,
+          "claims_supported": 3,
+          "passed": true,
+          "latency_ms": 640
+        },
+        {
+          "run_id": "run-2026-10-19-a1",
+          "ts": "2026-10-19T08:00:05.100Z",
+          "agent": "answerer",
+          "kind": "answer",
+          "question": "¿Cuándo termina el plazo de las ayudas a la contratación indefinida de 2026?",
+          "abstained": false,
+          "citations": [
+            "2026/09/3901"
+          ],
+          "latency_ms": 2890
+        }
+      ]
+    },
+    {
+      "run_id": "run-2026-10-19-b2",
+      "started_at": "2026-10-19T09:12:40Z",
+      "question": "¿Qué requisitos exige la convocatoria de subvenciones para la rehabilitación de vivienda?",
+      "events": [
+        {
+          "run_id": "run-2026-10-19-b2",
+          "ts": "2026-10-19T09:12:40.000Z",
+          "agent": "retriever",
+          "kind": "retrieval",
+          "query": "requisitos subvenciones rehabilitación vivienda",
+          "top_k": 5,
+          "latency_ms": 238,
+          "hits": [
+            {
+              "act_id": "2026/10/4120",
+              "chunk_id": "2026/10/4120#0",
+              "score": 0.79
+            },
+            {
+              "act_id": "2026/10/4088",
+              "chunk_id": "2026/10/4088#1",
+              "score": 0.69
+            }
+          ]
+        },
+        {
+          "run_id": "run-2026-10-19-b2",
+          "ts": "2026-10-19T09:12:40.600Z",
+          "agent": "answerer",
+          "kind": "llm_call",
+          "role": "answer",
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "status": "error",
+          "error": "HTTP 429: rate limit exceeded (tokens per minute)",
+          "latency_ms": 310,
+          "prompt_tokens": 2790,
+          "completion_tokens": 0,
+          "attempt": 1
+        },
+        {
+          "run_id": "run-2026-10-19-b2",
+          "ts": "2026-10-19T09:12:41.050Z",
+          "agent": "answerer",
+          "kind": "llm_call",
+          "role": "answer",
+          "provider": "nvidia",
+          "model": "openai/gpt-oss-120b",
+          "status": "error",
+          "error": "timeout tras 8000 ms",
+          "latency_ms": 8000,
+          "prompt_tokens": 2790,
+          "completion_tokens": 0,
+          "attempt": 2
+        },
+        {
+          "run_id": "run-2026-10-19-b2",
+          "ts": "2026-10-19T09:12:49.250Z",
+          "agent": "answerer",
+          "kind": "llm_call",
+          "role": "answer",
+          "provider": "gemini",
+          "model": "gemini-2.5-flash",
+          "status": "fallback",
+          "error": null,
+          "latency_ms": 2210,
+          "prompt_tokens": 2790,
+          "completion_tokens": 241,
+          "attempt": 3
+        },
+        {
+          "run_id": "run-2026-10-19-b2",
+          "ts": "2026-10-19T09:12:51.550Z",
+          "agent": "verifier",
+          "kind": "verification",
+          "claims_total": 4,
+          "claims_supported": 3,
+          "passed": false,
+          "latency_ms": 710
+        },
+        {
+          "run_id": "run-2026-10-19-b2",
+          "ts": "2026-10-19T09:12:52.350Z",
+          "agent": "answerer",
+          "kind": "answer",
+          "question": "¿Qué requisitos exige la convocatoria de subvenciones para la rehabilitación de vivienda?",
+          "abstained": false,
+          "citations": [
+            "2026/10/4120"
+          ],
+          "latency_ms": 13050
+        }
+      ]
+    },
+    {
+      "run_id": "run-2026-10-19-c3",
+      "started_at": "2026-10-19T10:03:11Z",
+      "question": "¿Cuál es el aforo permitido en las txoznas de Gasteiz durante las fiestas?",
+      "events": [
+        {
+          "run_id": "run-2026-10-19-c3",
+          "ts": "2026-10-19T10:03:11.000Z",
+          "agent": "retriever",
+          "kind": "retrieval",
+          "query": "aforo txoznas fiestas Gasteiz",
+          "top_k": 5,
+          "latency_ms": 197,
+          "hits": [
+            {
+              "act_id": "2026/06/2210",
+              "chunk_id": "2026/06/2210#0",
+              "score": 0.31
+            }
+          ]
+        },
+        {
+          "run_id": "run-2026-10-19-c3",
+          "ts": "2026-10-19T10:03:11.500Z",
+          "agent": "answerer",
+          "kind": "llm_call",
+          "role": "answer",
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "status": "ok",
+          "error": null,
+          "latency_ms": 960,
+          "prompt_tokens": 1120,
+          "completion_tokens": 64,
+          "attempt": 1
+        },
+        {
+          "run_id": "run-2026-10-19-c3",
+          "ts": "2026-10-19T10:03:12.500Z",
+          "agent": "answerer",
+          "kind": "answer",
+          "question": "¿Cuál es el aforo permitido en las txoznas de Gasteiz durante las fiestas?",
+          "abstained": true,
+          "citations": [],
+          "latency_ms": 1760
+        }
+      ]
+    },
+    {
+      "run_id": "run-2026-10-19-d4",
+      "started_at": "2026-10-19T11:30:00Z",
+      "question": null,
+      "events": [
+        {
+          "run_id": "run-2026-10-19-d4",
+          "ts": "2026-10-19T11:30:00.000Z",
+          "agent": "ingestor",
+          "kind": "retrieval",
+          "query": "ingesta BOPV 2026-10 (es)",
+          "top_k": 0,
+          "latency_ms": 5400,
+          "hits": [
+            {
+              "act_id": "2026/10/4201",
+              "chunk_id": "2026/10/4201#0",
+              "score": 1
+            },
+            {
+              "act_id": "2026/10/4202",
+              "chunk_id": "2026/10/4202#1",
+              "score": 1
+            },
+            {
+              "act_id": "2026/10/4203",
+              "chunk_id": "2026/10/4203#2",
+              "score": 1
+            }
+          ]
+        },
+        {
+          "run_id": "run-2026-10-19-d4",
+          "ts": "2026-10-19T11:30:06.000Z",
+          "agent": "evaluator",
+          "kind": "llm_call",
+          "role": "eval",
+          "provider": "cerebras",
+          "model": "gpt-oss-120b",
+          "status": "ok",
+          "error": null,
+          "latency_ms": 620,
+          "prompt_tokens": 1480,
+          "completion_tokens": 42,
+          "attempt": 1
+        },
+        {
+          "run_id": "run-2026-10-19-d4",
+          "ts": "2026-10-19T11:30:06.900Z",
+          "agent": "evaluator",
+          "kind": "eval_result",
+          "question_id": "q-014",
+          "correct": true,
+          "citation_ok": true,
+          "abstained": false,
+          "notes": "Cita el acto correcto"
+        },
+        {
+          "run_id": "run-2026-10-19-d4",
+          "ts": "2026-10-19T11:30:07.700Z",
+          "agent": "evaluator",
+          "kind": "llm_call",
+          "role": "eval",
+          "provider": "cerebras",
+          "model": "gpt-oss-120b",
+          "status": "error",
+          "error": "HTTP 503: servicio no disponible",
+          "latency_ms": 140,
+          "prompt_tokens": 1390,
+          "completion_tokens": 0,
+          "attempt": 1
+        },
+        {
+          "run_id": "run-2026-10-19-d4",
+          "ts": "2026-10-19T11:30:08.100Z",
+          "agent": "evaluator",
+          "kind": "llm_call",
+          "role": "eval",
+          "provider": "groq",
+          "model": "openai/gpt-oss-120b",
+          "status": "fallback",
+          "error": null,
+          "latency_ms": 870,
+          "prompt_tokens": 1390,
+          "completion_tokens": 51,
+          "attempt": 2
+        },
+        {
+          "run_id": "run-2026-10-19-d4",
+          "ts": "2026-10-19T11:30:09.200Z",
+          "agent": "evaluator",
+          "kind": "eval_result",
+          "question_id": "q-015",
+          "correct": false,
+          "citation_ok": true,
+          "abstained": false,
+          "notes": "Fecha límite incorrecta"
+        }
+      ]
+    }
+  ]
+}
