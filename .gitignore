@@ -6,3 +6,5 @@ data/*
 .env.*
 !.env.example
 data/eval/last_run.log
+data/eval/report.partial.md
+data/eval/results.partial.jsonl

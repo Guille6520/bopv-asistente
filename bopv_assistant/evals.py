@@ -248,23 +248,31 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--stub", action="store_true", help="usa el stub (se abstiene siempre) en lugar de answer.answer")
     parser.add_argument("--no-judge", action="store_true", help="no llama al juez LLM")
     parser.add_argument("--limit", type=int, help="evalúa solo las N primeras preguntas")
+    parser.add_argument("--only", help="evalúa solo estos ids separados por comas (p. ej. q06,q11); no pisa el informe completo")
     parser.add_argument("--questions", type=Path, default=QUESTIONS_PATH)
     parser.add_argument("--report", type=Path, default=REPORT_PATH)
     args = parser.parse_args(argv)
 
     questions = load_questions(args.questions)
+    partial = bool(args.limit or args.only)
+    if args.only:
+        wanted = {i.strip() for i in args.only.split(",") if i.strip()}
+        questions = [q for q in questions if q["id"] in wanted]
     if args.limit:
         questions = questions[: args.limit]
+    # Una ejecución parcial escribe en archivos aparte para no pisar el informe de la batería completa.
+    report_path = args.report if not partial or args.report != REPORT_PATH else REPORT_PATH.with_name("report.partial.md")
+    results_path = RESULTS_PATH.with_name("results.partial.jsonl") if partial else RESULTS_PATH
     answer_fn, label = resolve_answer_fn(args.stub)
     router = None
     if not args.no_judge:
         from .llm_router import LLMRouter
         router = LLMRouter()
     results = run_eval(questions, answer_fn, router)
-    args.report.write_text(build_report(questions, results, label, router is not None), encoding="utf-8")
-    RESULTS_PATH.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results), encoding="utf-8")
+    report_path.write_text(build_report(questions, results, label, router is not None), encoding="utf-8")
+    results_path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results), encoding="utf-8")
     correct = sum(r["correct"] for r in results)
-    print(f"{correct}/{len(results)} correctas con {label}. Informe en {args.report}")
+    print(f"{correct}/{len(results)} correctas con {label}. Informe en {report_path}")
     return 0
 
 

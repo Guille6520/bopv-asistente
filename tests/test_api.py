@@ -24,6 +24,7 @@ class Fake:
 def setup(tmp_path, monkeypatch):
     monkeypatch.setenv("DAILY_LIMIT_PER_IP", "2")
     monkeypatch.setenv("DAILY_LIMIT_GLOBAL", "3")
+    monkeypatch.setenv("TRUST_PROXY", "1")
     fake = Fake()
     app = create_app(answer_fn=fake, store=Store(tmp_path / "api.sqlite"))
     return TestClient(app), fake
@@ -71,6 +72,15 @@ def test_providers_down_gives_503_and_refunds_quota(setup):
     assert ask(client, "otra pregunta con modelos caídos").status_code == 503
     fake.fail = None
     assert ask(client, "ya funciona otra vez, pregunta").status_code == 200
+
+
+def test_forged_forwarded_header_does_not_bypass_limit_without_proxy(tmp_path, monkeypatch):
+    monkeypatch.setenv("DAILY_LIMIT_PER_IP", "2")
+    monkeypatch.setenv("DAILY_LIMIT_GLOBAL", "50")
+    monkeypatch.delenv("TRUST_PROXY", raising=False)
+    client = TestClient(create_app(answer_fn=Fake(), store=Store(tmp_path / "api.sqlite")))
+    codes = [ask(client, f"pregunta distinta número {i}", ip=f"9.9.9.{i}").status_code for i in range(4)]
+    assert codes == [200, 200, 429, 429]
 
 
 def test_rejects_bad_input(setup):
