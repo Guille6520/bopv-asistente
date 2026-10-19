@@ -20,6 +20,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # fastembed guarda el modelo en el directorio temporal por defecto, que no se cachea entre ejecuciones.
+      FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.fastembed_cache
     steps:
       - uses: actions/checkout@v4
 
@@ -37,7 +40,7 @@ jobs:
       - name: Caché del modelo de embeddings
         uses: actions/cache@v4
         with:
-          path: ~/.cache
+          path: .fastembed_cache
           key: embeddings-${{ hashFiles('bopv_assistant/retrieval.py') }}
 
       - run: pip install -r requirements.txt

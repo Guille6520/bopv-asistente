@@ -13,6 +13,7 @@ from .retrieval import FastEmbedder, HybridIndex, strip_accents
 ABSTAIN_TEXT = "No lo encuentro en las disposiciones del BOPV de las que dispongo."
 MIN_QUOTE_WORDS = 4
 TOP_K = 14  # con 6 la evidencia llegaba al modelo en el 78 % de las preguntas; con 14, en el 95 % (docs/rag-design.md)
+ESCALATE_K = 30  # si el modelo se abstiene con TOP_K fragmentos, se reintenta una vez con tantos
 MAX_REPAIRS = 1  # una vez que las citas no son literales, se le devuelve el error al modelo para que las corrija
 DATA_GLOB = "data/raw/*.es.jsonl"
 
@@ -92,7 +93,8 @@ def default_index() -> HybridIndex:
 
 
 def answer(question: str, *, run_id: str | None = None, index: HybridIndex | None = None,
-           router: LLMRouter | None = None, trace_dir: Path | None = None, top_k: int = TOP_K) -> AnswerResult:
+           router: LLMRouter | None = None, trace_dir: Path | None = None, top_k: int = TOP_K,
+           escalate_k: int = ESCALATE_K) -> AnswerResult:
     global _default_router
     run_id = run_id or trace.new_run_id()
     started = time.monotonic()
@@ -110,31 +112,41 @@ def answer(question: str, *, run_id: str | None = None, index: HybridIndex | Non
     if not hits:
         return finish(abstention)
 
-    messages = [{"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": f"Fragmentos:\n\n{build_context(hits)}\n\nPregunta: {question}"}]
-    for attempt in range(1 + MAX_REPAIRS):
-        reply = router.complete("answer", messages, agent="answerer", run_id=run_id, max_tokens=1024)
-        data = parse_reply(reply.text)
-        if not data:
-            problem = "Tu respuesta no era un objeto JSON válido. Devuelve únicamente el JSON indicado."
-        elif data.get("abstain") or not str(data.get("answer", "")).strip():
-            return finish(abstention)  # abstenerse es una decisión legítima del modelo: no se insiste
+    def try_answer(context_hits) -> AnswerResult | None:
+        """Una ronda de respuesta con verificación y un reintento de reparación. None = se abstiene."""
+        messages = [{"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": f"Fragmentos:\n\n{build_context(context_hits)}\n\nPregunta: {question}"}]
+        for attempt in range(1 + MAX_REPAIRS):
+            reply = router.complete("answer", messages, agent="answerer", run_id=run_id, max_tokens=1024)
+            data = parse_reply(reply.text)
+            if not data:
+                problem = "Tu respuesta no era un objeto JSON válido. Devuelve únicamente el JSON indicado."
+            elif data.get("abstain") or not str(data.get("answer", "")).strip():
+                return None
+            else:
+                claimed = [Citation(str(c.get("act_id", "")).strip(), str(c.get("quote", "")))
+                           for c in data.get("citations") or [] if isinstance(c, dict)]
+                verify_started = time.monotonic()
+                supported, total = verify_citations(claimed, index.acts)
+                passed = total > 0 and len(supported) == total
+                trace.emit(run_id, "verifier", "verification", trace_dir, claims_total=total,
+                           claims_supported=len(supported), passed=passed, attempt=attempt + 1,
+                           latency_ms=int((time.monotonic() - verify_started) * 1000))
+                if passed:
+                    return AnswerResult(str(data["answer"]).strip(), False, supported, run_id)
+                bad = [c for c in claimed if c not in supported]
+                problem = ("Estas citas no aparecen literalmente en los fragmentos: "
+                           + "; ".join(f"«{c.quote[:120]}»" for c in bad) if bad else "No incluiste ninguna cita.")
+                problem += (" Copia el extracto exactamente como está en el fragmento (4 a 40 palabras) y con su act_id "
+                            "correcto; si no hay respaldo, abstente.")
+            messages += [{"role": "assistant", "content": reply.text}, {"role": "user", "content": problem}]
+        return None
 
-        else:
-            claimed = [Citation(str(c.get("act_id", "")).strip(), str(c.get("quote", "")))
-                       for c in data.get("citations") or [] if isinstance(c, dict)]
-            verify_started = time.monotonic()
-            supported, total = verify_citations(claimed, index.acts)
-            passed = total > 0 and len(supported) == total
-            trace.emit(run_id, "verifier", "verification", trace_dir, claims_total=total,
-                       claims_supported=len(supported), passed=passed, attempt=attempt + 1,
-                       latency_ms=int((time.monotonic() - verify_started) * 1000))
-            if passed:
-                return finish(AnswerResult(str(data["answer"]).strip(), False, supported, run_id))
-            bad = [c for c in claimed if c not in supported]
-            problem = ("Estas citas no aparecen literalmente en los fragmentos: "
-                       + "; ".join(f"«{c.quote[:120]}»" for c in bad) if bad else "No incluiste ninguna cita.") \
-                + " Copia el extracto exactamente como está en el fragmento (4 a 40 palabras) y con su act_id correcto; "
-            problem += "si no hay respaldo, abstente."
-        messages += [{"role": "assistant", "content": reply.text}, {"role": "user", "content": problem}]
-    return finish(abstention)
+    result = try_answer(hits)
+    if result is None and escalate_k > top_k:
+        # Disposiciones muy largas (decenas de fragmentos) dejan la evidencia fuera de los primeros k: solo si el
+        # modelo se abstiene se reintenta con un contexto mayor, para no pagar siempre el contexto grande.
+        wider = index.search(question, escalate_k, run_id=run_id, trace_dir=trace_dir)
+        if len(wider) > len(hits):
+            result = try_answer(wider)
+    return finish(result or abstention)

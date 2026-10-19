@@ -8,6 +8,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY bopv_assistant ./bopv_assistant
 
+ENV FASTEMBED_CACHE_PATH=/app/.fastembed_cache
+
 # Precalienta el modelo de embeddings en la imagen para no descargarlo en cada arranque.
 RUN python -c "from fastembed import TextEmbedding; TextEmbedding('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"
 

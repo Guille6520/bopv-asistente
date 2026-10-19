@@ -189,3 +189,11 @@ def test_exception_in_answer_counts_as_failure(questions, tmp_path):
 def test_resolve_answer_fn_stub():
     fn, label = evals.resolve_answer_fn(True)
     assert fn is evals.stub_answer and label == "stub"
+
+
+def test_must_contain_accepts_thousands_separators():
+    from bopv_assistant.evals import check_must_contain
+    for text in ("tope de 2.500 euros", "tope de 2 500 €", "tope de 2 500 euros", "tope de 2500 euros"):
+        assert check_must_contain(text, ["2500"]) == []
+    assert check_must_contain("tope de 25 euros", ["2500"]) == ["2500"]
+    assert check_must_contain("hasta 900.000 euros", ["900000|900 000"]) == []

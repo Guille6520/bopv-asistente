@@ -15,7 +15,7 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: pip install -r requirements-dev.txt
-      - name: Pruebas (sin claves: todo va con proveedores simulados)
+      - name: "Pruebas (sin claves, todo va con proveedores simulados)"
         run: python -m pytest -q
       - uses: actions/setup-node@v4
         with:
