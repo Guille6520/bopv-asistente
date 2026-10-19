@@ -1,0 +1,272 @@
+"""Batería de evaluación del asistente BOPV.
+
+Cada pregunta de data/eval/questions.jsonl se ejecuta contra bopv_assistant.answer.answer y se puntúa con
+comprobaciones automáticas (cifras, fechas e ids presentes, cita correcta, abstención correcta). El juez
+LLM (rol 'eval') solo decide la corrección semántica de respuestas que ya pasan las comprobaciones
+automáticas. Cada resultado se emite como evento eval_result y el informe queda en data/eval/report.md.
+
+    .venv\\Scripts\\python -m bopv_assistant.evals --stub --no-judge
+"""
+import argparse
+import json
+import re
+import unicodedata
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable
+
+from . import trace
+
+EVAL_DIR = Path("data/eval")
+QUESTIONS_PATH = EVAL_DIR / "questions.jsonl"
+REPORT_PATH = EVAL_DIR / "report.md"
+RESULTS_PATH = EVAL_DIR / "results.jsonl"
+EXCLUDED_STATUS = {"rejected"}
+
+JUDGE_SYSTEM = (
+    "Eres un corrector estricto de un asistente que responde sobre el Boletín Oficial del País Vasco. "
+    "Recibes una pregunta, la respuesta de referencia (verificada contra el texto oficial) y la respuesta del asistente. "
+    "Decide solo si la respuesta del asistente dice lo mismo que la de referencia en lo esencial (cifras, fechas, "
+    "personas y organismos incluidos). Ignora el estilo y la longitud. Si contradice la referencia o no responde "
+    "a lo preguntado, es incorrecta. Responde únicamente con JSON: "
+    '{"verdict": "correct" | "incorrect", "reason": "una frase"}.'
+)
+
+
+@dataclass
+class Citation:
+    act_id: str
+    quote: str = ""
+
+
+@dataclass
+class AnswerResult:
+    text: str
+    abstained: bool
+    citations: list = field(default_factory=list)
+    run_id: str = ""
+
+
+def stub_answer(question: str, *, run_id: str | None = None) -> AnswerResult:
+    """Sustituto mientras no hay núcleo RAG: se abstiene siempre. Sirve para probar el runner y el informe."""
+    return AnswerResult(text="No lo encuentro en el texto de las disposiciones (stub).", abstained=True,
+                        run_id=run_id or trace.new_run_id())
+
+
+def resolve_answer_fn(use_stub: bool) -> tuple[Callable, str]:
+    """Devuelve (función, etiqueta). Usa bopv_assistant.answer.answer salvo que se pida el stub o no exista."""
+    if use_stub:
+        return stub_answer, "stub"
+    try:
+        from .answer import answer
+    except ImportError:
+        return stub_answer, "stub (bopv_assistant.answer no disponible)"
+    return answer, "bopv_assistant.answer.answer"
+
+
+def load_questions(path: Path = QUESTIONS_PATH) -> list[dict]:
+    questions = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [q for q in questions if q.get("status") not in EXCLUDED_STATUS]
+
+
+def normalize(text: str) -> str:
+    """Minúsculas, sin tildes, sin puntos de millar y con espacios colapsados, para comparar cifras y fechas."""
+    text = unicodedata.normalize("NFD", text.lower())
+    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
+    text = re.sub(r"(?<=\d)\.(?=\d{3}(?!\d))", "", text)
+    text = text.replace(" ", " ")
+    return re.sub(r"\s+", " ", text)
+
+
+def check_must_contain(text: str, must: list[str]) -> list[str]:
+    """Devuelve los requisitos no cumplidos. Cada requisito admite alternativas separadas por '|'."""
+    haystack = normalize(text)
+    missing = []
+    for requirement in must:
+        if not any(normalize(alt) in haystack for alt in requirement.split("|")):
+            missing.append(requirement)
+    return missing
+
+
+def check_citation(question: dict, result) -> bool:
+    """Cita correcta: responde (no se abstiene) y cita las disposiciones esperadas.
+
+    En comparaciones hacen falta todas las esperadas; en el resto basta con una de ellas.
+    """
+    if result.abstained or not question["answerable"]:
+        return False
+    cited = {c.act_id for c in result.citations}
+    expected = set(question["act_ids"])
+    if question["type"] == "comparación":
+        return expected <= cited
+    return bool(expected & cited)
+
+
+def parse_verdict(text: str) -> tuple[bool | None, str]:
+    match = re.search(r"\{.*\}", text, re.S)
+    if match:
+        try:
+            data = json.loads(match.group(0))
+            verdict = str(data.get("verdict", "")).strip().lower()
+            if verdict in ("correct", "incorrect"):
+                return verdict == "correct", str(data.get("reason", ""))
+        except json.JSONDecodeError:
+            pass
+    return None, "veredicto del juez no interpretable"
+
+
+def judge(router, question: dict, result, run_id: str) -> tuple[bool | None, str]:
+    """Corrección semántica con el LLM-juez (rol 'eval'). None si el juez no está disponible."""
+    from .llm_router import AllProvidersFailed
+
+    prompt = (f"Pregunta: {question['question']}\n\nRespuesta de referencia: {question['reference_answer']}\n\n"
+              f"Respuesta del asistente: {result.text}")
+    try:
+        reply = router.complete("eval", [{"role": "system", "content": JUDGE_SYSTEM},
+                                         {"role": "user", "content": prompt}],
+                                agent="evaluator", run_id=run_id, max_tokens=300)
+    except AllProvidersFailed as exc:
+        return None, f"juez no disponible: {exc}"
+    return parse_verdict(reply.text)
+
+
+def score_question(question: dict, result, router=None, run_id: str | None = None) -> dict:
+    """Puntúa una respuesta. Devuelve correct, citation_ok, abstained, judge (True/False/None) y notes."""
+    run_id = run_id or result.run_id or trace.new_run_id()
+    notes: list[str] = []
+    judge_verdict = None
+    if not question["answerable"]:
+        correct = result.abstained
+        citation_ok = result.abstained
+        if not correct:
+            notes.append("debía abstenerse y respondió")
+    elif result.abstained:
+        correct = False
+        citation_ok = False
+        notes.append("se abstuvo en una pregunta con respuesta en el corpus")
+    else:
+        citation_ok = check_citation(question, result)
+        if not citation_ok:
+            cited = sorted({c.act_id for c in result.citations}) or ["ninguna"]
+            notes.append(f"cita incorrecta: citó {', '.join(cited)}; esperadas {', '.join(question['act_ids'])}")
+        missing = check_must_contain(result.text, question["must_contain"])
+        if missing:
+            notes.append("faltan en la respuesta: " + "; ".join(missing))
+        correct = not missing
+        if correct and router is not None:
+            judge_verdict, reason = judge(router, question, result, run_id)
+            if judge_verdict is False:
+                correct = False
+                notes.append(f"juez: incorrecta ({reason})")
+            elif judge_verdict is None:
+                notes.append(reason)
+    return {"question_id": question["id"], "correct": correct, "citation_ok": citation_ok,
+            "abstained": result.abstained, "judge": judge_verdict, "notes": "; ".join(notes)}
+
+
+def run_eval(questions: list[dict], answer_fn: Callable, router=None, trace_dir: Path | None = None) -> list[dict]:
+    results = []
+    for question in questions:
+        run_id = trace.new_run_id()
+        try:
+            result = answer_fn(question["question"], run_id=run_id)
+            score = score_question(question, result, router, run_id)
+            score["answer"] = result.text
+            score["cited"] = [c.act_id for c in result.citations]
+        except Exception as exc:  # una pregunta que falla cuenta como fallo, no rompe la batería
+            score = {"question_id": question["id"], "correct": False, "citation_ok": False, "abstained": False,
+                     "judge": None, "notes": f"error al responder: {type(exc).__name__}: {exc}",
+                     "answer": "", "cited": []}
+        trace.emit(run_id, "evaluator", "eval_result", trace_dir, question_id=score["question_id"],
+                   correct=score["correct"], citation_ok=score["citation_ok"], abstained=score["abstained"],
+                   notes=score["notes"])
+        results.append(score)
+    return results
+
+
+def _rate(numerator: int, denominator: int) -> str:
+    return f"{numerator / denominator:.0%} ({numerator}/{denominator})" if denominator else "n/d"
+
+
+def build_report(questions: list[dict], results: list[dict], answer_label: str, judge_used: bool) -> str:
+    by_id = {q["id"]: q for q in questions}
+    answerable = [r for r in results if by_id[r["question_id"]]["answerable"]]
+    unanswerable = [r for r in results if not by_id[r["question_id"]]["answerable"]]
+    answered = [r for r in answerable if not r["abstained"]]
+    reviewed = sum(q["status"] == "validated" for q in questions)
+    judged = sum(r["judge"] is not None for r in results)
+
+    lines = [
+        "# Informe de evaluación",
+        "",
+        f"Generado el {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M')} UTC. Asistente evaluado: `{answer_label}`.",
+        "",
+        "## Validez de esta medición",
+        "",
+        f"- Preguntas validadas a mano: **{reviewed} de {len(questions)}**. Las demás siguen en `pending_human_review`: "
+        "las redactó una IA y los números de este informe no son definitivos hasta que una persona las revise (ver REVIEW.md).",
+        f"- Juez LLM: {'activo, respuestas juzgadas: ' + str(judged) if judge_used else 'desactivado: la corrección se decide solo con las comprobaciones automáticas'}.",
+        "",
+        "## Resultados",
+        "",
+        "| Métrica | Valor |",
+        "|---|---|",
+        f"| Exactitud (todas las preguntas) | {_rate(sum(r['correct'] for r in results), len(results))} |",
+        f"| Exactitud en preguntas con respuesta | {_rate(sum(r['correct'] for r in answerable), len(answerable))} |",
+        f"| Cita correcta (preguntas con respuesta) | {_rate(sum(r['citation_ok'] for r in answerable), len(answerable))} |",
+        f"| Cita correcta (solo cuando responde) | {_rate(sum(r['citation_ok'] for r in answered), len(answered))} |",
+        f"| Abstención correcta (preguntas sin respuesta) | {_rate(sum(r['abstained'] for r in unanswerable), len(unanswerable))} |",
+        f"| Abstención indebida (preguntas con respuesta) | {_rate(sum(r['abstained'] for r in answerable), len(answerable))} |",
+        "",
+        "## Por tipo de pregunta",
+        "",
+        "| Tipo | Preguntas | Correctas |",
+        "|---|---|---|",
+    ]
+    by_type: dict[str, list[dict]] = defaultdict(list)
+    for r in results:
+        by_type[by_id[r["question_id"]]["type"]].append(r)
+    for type_, group in sorted(by_type.items()):
+        lines.append(f"| {type_} | {len(group)} | {_rate(sum(r['correct'] for r in group), len(group))} |")
+
+    failures = [r for r in results if not r["correct"]]
+    lines += ["", f"## Fallos ({len(failures)})", ""]
+    if failures:
+        lines += ["| Id | Pregunta | Motivo |", "|---|---|---|"]
+        for r in failures:
+            question = by_id[r["question_id"]]["question"].replace("|", "\\|")
+            lines.append(f"| {r['question_id']} | {question} | {r['notes'] or '-'} |")
+    else:
+        lines.append("Ninguno.")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Evalúa el asistente BOPV con data/eval/questions.jsonl")
+    parser.add_argument("--stub", action="store_true", help="usa el stub (se abstiene siempre) en lugar de answer.answer")
+    parser.add_argument("--no-judge", action="store_true", help="no llama al juez LLM")
+    parser.add_argument("--limit", type=int, help="evalúa solo las N primeras preguntas")
+    parser.add_argument("--questions", type=Path, default=QUESTIONS_PATH)
+    parser.add_argument("--report", type=Path, default=REPORT_PATH)
+    args = parser.parse_args(argv)
+
+    questions = load_questions(args.questions)
+    if args.limit:
+        questions = questions[: args.limit]
+    answer_fn, label = resolve_answer_fn(args.stub)
+    router = None
+    if not args.no_judge:
+        from .llm_router import LLMRouter
+        router = LLMRouter()
+    results = run_eval(questions, answer_fn, router)
+    args.report.write_text(build_report(questions, results, label, router is not None), encoding="utf-8")
+    RESULTS_PATH.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results), encoding="utf-8")
+    correct = sum(r["correct"] for r in results)
+    print(f"{correct}/{len(results)} correctas con {label}. Informe en {args.report}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

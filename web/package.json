@@ -1,0 +1,18 @@
+{
+  "name": "la-fabrica-bopv",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "runs": "node scripts/build-runs.mjs"
+  },
+  "dependencies": {
+    "pixi.js": "^8.22.0"
+  },
+  "devDependencies": {
+    "vite": "^6.4.4"
+  }
+}
