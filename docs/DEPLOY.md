@@ -42,6 +42,7 @@ Variables de entorno de la API:
 | `DAILY_LIMIT_PER_IP` | 5 | Preguntas al día por visitante (se guarda solo un hash de la IP) |
 | `DAILY_LIMIT_GLOBAL` | 300 | Tope diario total: protege las cuotas gratuitas |
 | `CACHE_TTL_HOURS` | 24 | Una pregunta repetida se sirve de caché y no gasta cupo |
+| `TRUST_PROXY` | no | Pon `1` solo si hay un proxy de confianza delante (Hugging Face Spaces, Cloudflare): entonces se usa la IP de `X-Forwarded-For`. Sin esto la cabecera se ignora (cualquiera podría falsearla) |
 | `ALLOWED_ORIGINS` | localhost | Orígenes CORS permitidos: pon la URL de tu web |
 | `API_DB_PATH` | `data/api.sqlite` | Contadores y caché |
 

@@ -97,6 +97,28 @@ def test_answer_abstains_on_fabricated_quote(index, tmp_path, monkeypatch):
     assert [e for e in events(tmp_path) if e["kind"] == "answer"][0]["abstained"] is True
 
 
+def test_answer_repairs_a_misquoted_citation_once(index, tmp_path, monkeypatch):
+    monkeypatch.setenv("TEST_KEY", "k")
+    bad = json.dumps({"abstain": False, "answer": "Cincuenta mil euros.",
+                      "citations": [{"act_id": ACT_B["id"], "quote": "se concede una beca de cincuenta mil euros a la universidad"}]})
+    good = json.dumps({"abstain": False, "answer": "Cincuenta mil euros.",
+                       "citations": [{"act_id": ACT_B["id"], "quote": "beca de investigación a la Universidad del País Vasco por importe de 50.000 euros"}]})
+    sent = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        sent.append(body["messages"])
+        return httpx.Response(200, json={"model": "m", "choices": [{"message": {"content": bad if len(sent) == 1 else good}}], "usage": {}})
+
+    provider = {"p": Provider("p", "https://p.test/v1", "TEST_KEY", "TEST_MODEL", "m")}
+    router = LLMRouter(chains={"answer": ["p"]}, providers=provider,
+                       client=httpx.Client(transport=httpx.MockTransport(handler)), trace_dir=tmp_path)
+    result = answer("¿Qué beca se concede?", index=index, router=router, trace_dir=tmp_path)
+    assert not result.abstained and len(sent) == 2
+    assert "no aparecen literalmente" in sent[1][-1]["content"]
+    assert [e["passed"] for e in events(tmp_path) if e["kind"] == "verification"] == [False, True]
+
+
 def test_answer_abstains_when_model_abstains_or_replies_garbage(index, tmp_path, monkeypatch):
     for reply in ('{"abstain": true, "answer": "", "citations": []}', "no sé qué decir",
                   json.dumps({"abstain": False, "answer": "algo", "citations": []})):

@@ -49,9 +49,12 @@ def _normalize(question: str) -> str:
 
 
 def _visitor_id(request: Request) -> str:
-    # Detrás de un proxy (Cloudflare, Hugging Face Spaces) la IP real llega en X-Forwarded-For.
-    forwarded = request.headers.get("x-forwarded-for", "")
-    ip = forwarded.split(",")[0].strip() or (request.client.host if request.client else "desconocido")
+    # X-Forwarded-For lo puede escribir cualquiera: solo se usa si se declara que hay un proxy de confianza delante
+    # (TRUST_PROXY=1, p. ej. Hugging Face Spaces o Cloudflare). Se toma la última IP, la que añadió el proxy.
+    ip = request.client.host if request.client else "desconocido"
+    if os.environ.get("TRUST_PROXY") == "1":
+        forwarded = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+        ip = forwarded[-1] if forwarded else ip
     # Solo se guarda un hash: no se conserva la IP.
     return hashlib.sha256(ip.encode()).hexdigest()[:16]
 
