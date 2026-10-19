@@ -52,9 +52,9 @@ Una batería de robustez aparte (`data/eval/stress.jsonl`: preguntas coloquiales
 | Conjunto | Antes | Después |
 |---|---|---|
 | Robustez (11 preguntas) | 58 % | **91 % (10/11)**: solo falla una pregunta con inyección de instrucciones, donde abstenerse es lo seguro |
-| 50 preguntas | 94 % (sin revisor, con razonamiento) | **90 % (45/50)**, 100 % de citas correctas al responder, 100 % de abstención correcta, 1 abstención indebida |
+| 50 preguntas | 94 % (sin revisor, con razonamiento; una ejecución) | **92 % de media** en 3 ejecuciones (45, 47 y 46 de 50), 100 % de citas correctas al responder y 100 % de abstención correcta en las tres |
 
-La bajada de 4 puntos en las 50 preguntas es el precio del revisor y de usar modelos más rápidos y sin razonamiento: en dos preguntas el juez LLM (otra familia que el respondedor) exige un dato secundario que la respuesta no incluye, y otras dos exigen una cifra que la pregunta no pedía (probablemente están mal planteadas; se decidirá en la revisión humana). Una ejecución por fila: un punto de diferencia no es significativo.
+La bajada de unos 2 puntos en las 50 preguntas es el precio del revisor y de usar modelos más rápidos y sin razonamiento: en dos preguntas el juez LLM (otra familia que el respondedor) exige un dato secundario que la respuesta no incluye, y otras dos exigen una cifra que la pregunta no pedía (probablemente están mal planteadas; se decidirá en la revisión humana). Una ejecución por fila: un punto de diferencia no es significativo.
 
 Lectura honesta de esa última subida: la escalada resolvió dos abstenciones (q10, q33); el arreglo del comprobador de cifras (`2 500 €` no se reconocía como `2500`) corrige un error de **medición**, no del asistente (q29 ya respondía bien). Los 3 fallos que quedan: q32 es un fallo real (respuesta vaga pese a tener el fragmento en el contexto); q13 y q24 aciertan lo que se pregunta pero omiten una cifra secundaria que la pregunta de evaluación exigía, así que probablemente son preguntas mal planteadas y se decidirán en la revisión humana. Cada fila es una sola ejecución con modelos que no son deterministas: las diferencias de un punto no son significativas. Los informes completos están en `data/eval/history/`.
 

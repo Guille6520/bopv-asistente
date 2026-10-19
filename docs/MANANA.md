@@ -9,7 +9,7 @@ Esto es lo que hay montado, cómo probarlo en 10 minutos y lo que depende de ti.
 | Ingesta del BOPV (castellano) | Hecha | `bopv_assistant/ingest.py` |
 | Router de LLM (4 claves de NVIDIA, 4 modelos, sin razonamiento) | Hecho y probado con claves reales | `bopv_assistant/llm_router.py`, `.env` |
 | Núcleo RAG: recuperación híbrida, respuesta con citas, revisor, reescritor | Hecho | `answer.py`, `retrieval.py`, `chunking.py` |
-| Evaluación (50 preguntas + 11 de robustez) | Medida con modelos reales: **90 %** y **91 %** | `data/eval/`, `docs/rag-design.md` |
+| Evaluación (50 preguntas + 11 de robustez) | Medida con modelos reales: **92 %** de media (3 ejecuciones) y **91 %** | `data/eval/`, `docs/rag-design.md` |
 | API en vivo con límite diario y caché | Hecha y probada en local | `bopv_assistant/api.py` |
 | Ejecución diaria + despliegue en GitHub Pages | Escrita y validada (YAML y ejecución local); **no probada en GitHub** | `.github/workflows/`, `daily.py` |
 | Web «La Fábrica» | La rediseña otra sesión con estética de imprenta-ferrería; revisa su informe | `web/` |
@@ -53,7 +53,7 @@ Repetir las evaluaciones (unos 8 minutos con modelos reales):
 ## Lo que depende de ti, por orden
 
 1. **Revoca la clave de NVIDIA que se pegó en el chat** y crea una nueva. Pon las nuevas en `NVIDIA_API_KEYS` de `.env` (separadas por comas). Hay una copia `.env.bak` con las claves anteriores: bórrala cuando termines.
-2. **Revisa a mano una muestra de las preguntas** de `data/eval/questions.jsonl` siguiendo `data/eval/REVIEW.md`. Están todas en `pending_human_review`: las redactó una IA y, mientras no las valides, el 90 % no es una cifra defendible. Sospecho de q13, q24 (exigen una cifra que la pregunta no pide) y q15 (contar vocales).
+2. **Revisa a mano una muestra de las preguntas** de `data/eval/questions.jsonl` siguiendo `data/eval/REVIEW.md`. Están todas en `pending_human_review`: las redactó una IA y, mientras no las valides, el 92 % no es una cifra defendible. Sospecho de q13, q24 (exigen una cifra que la pregunta no pide) y q15 (contar vocales).
 3. **Lee las *API Trial Terms* de NVIDIA** antes de publicar un demo con ellas: el servicio es de prueba y no sé si una demo pública de portafolio entra.
 4. Crear el repositorio en GitHub, subir la rama y seguir `docs/DEPLOY.md` (secreto `NVIDIA_API_KEYS` y Pages con «GitHub Actions»).
 5. Mirar la web y decidir si te convence el rediseño (capturas en `web/docs/`).
@@ -67,7 +67,7 @@ Repetir las evaluaciones (unos 8 minutos con modelos reales):
 
 ## Límites conocidos (no los escondas)
 
-- Una sola ejecución por medición con modelos no deterministas: un punto de diferencia no es significativo.
+- Los modelos no son deterministas: la versión final dio 45, 47 y 46 de 50 en tres ejecuciones idénticas (media 92 %). Diferencias de un par de puntos entre versiones no son significativas.
 - Las preguntas de evaluación salen del propio corpus: se parecen léxicamente a los textos y la recuperación sale optimista.
 - El corpus es solo septiembre de 2026 (unas 3.800 disposiciones en fragmentos). Con más meses habrá que reevaluar.
 - Preguntas con inyección de instrucciones: el asistente se abstiene aunque la parte legítima sea respondible (seguro, pero poco útil).

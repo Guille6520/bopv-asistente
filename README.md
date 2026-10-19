@@ -6,14 +6,14 @@ Todo funciona con datos públicos y modelos gratuitos.
 
 ## Resultados medidos
 
-Sobre 50 preguntas de evaluación (redactadas con IA a partir del corpus y **pendientes de revisión humana**) y 11 de robustez (coloquiales, en inglés, fuera de tema, con inyección), con modelos gratuitos de NVIDIA y una ejecución por fila:
+Sobre 50 preguntas de evaluación (redactadas con IA a partir del corpus y **pendientes de revisión humana**) y 11 de robustez (coloquiales, en inglés, fuera de tema, con inyección), con modelos gratuitos de NVIDIA (línea base: una ejecución; actual: media de tres):
 
 | | Línea base | Actual |
 |---|---|---|
-| Exactitud (50 preguntas) | 76 % | **90 %** (45/50) |
+| Exactitud (50 preguntas) | 76 % | **92 %** de media en 3 ejecuciones (45, 47 y 46 de 50) |
 | Cita correcta cuando responde | 100 % | 100 % |
 | Abstención correcta (preguntas sin respuesta en el corpus) | 100 % | 100 % |
-| Abstención indebida | 20 % | 2,5 % |
+| Abstención indebida | 20 % | 0-5 % (según la ejecución) |
 | Robustez (11 preguntas) | 58 % | **91 %** (10/11) |
 
 La mejora vino de medir primero: la evidencia solo llegaba al modelo en el 78 % de los casos (fallaba la recuperación, no el LLM), y los modelos con razonamiento gastaban el tope de tokens y devolvían respuestas vacías. Detalle, matices y límites en [docs/rag-design.md](docs/rag-design.md); los informes de cada ejecución, en `data/eval/history/`.
