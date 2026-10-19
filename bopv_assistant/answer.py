@@ -1,5 +1,6 @@
 """Respuesta con citas: recuperación híbrida, generación vía LLMRouter y verificación de las citas literales."""
 import json
+import os
 import re
 import threading
 import time
@@ -138,7 +139,7 @@ def default_index() -> HybridIndex:
     global _default_index
     with _index_lock:  # la API atiende peticiones en paralelo: el índice se construye una sola vez
         if _default_index is None:
-            paths = sorted(Path(".").glob(DATA_GLOB))
+            paths = sorted(Path(".").glob(os.environ.get("BOPV_DATA_GLOB", DATA_GLOB)))
             if not paths:
                 raise FileNotFoundError("No hay datos en data/raw; ejecuta primero bopv_assistant.ingest")
             _default_index = HybridIndex.build(paths, FastEmbedder())
