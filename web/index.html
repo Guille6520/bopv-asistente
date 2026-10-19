@@ -4,62 +4,74 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>La Fábrica del BOPV</title>
-  <meta name="description" content="Agentes de IA que trabajan sobre el Boletín Oficial del País Vasco, con trazas reales reproducidas en una fábrica isométrica.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 3l13 7v12l-13 7L3 22V10z' fill='%23e8a33d'/%3E%3C/svg%3E">
+  <meta name="description" content="Una imprenta-ferrería donde cinco agentes de IA leen el Boletín Oficial del País Vasco. Trazas reales reproducidas: proveedor, tokens, latencia y fallos.">
+  <meta name="theme-color" content="#efe6d2">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23efe6d2'/%3E%3Cpath d='M16 4l11 6v12l-11 6-11-6V10z' fill='%23a63a22' stroke='%23231f1a' stroke-width='2'/%3E%3Cpath d='M16 4v24M5 10l11 6 11-6' stroke='%23231f1a' stroke-width='1.5' fill='none'/%3E%3C/svg%3E">
 </head>
-<body>
+<body data-mode="game">
   <a class="skip" href="#ask">Ir a «Pregunta al asistente»</a>
-  <header class="top">
-    <div>
-      <h1>La Fábrica <span>del BOPV</span></h1>
-      <p class="tag">Cinco agentes de IA procesan el Boletín Oficial del País Vasco. Lo que ves es la reproducción de trazas reales: proveedor, tokens, latencia y fallos.</p>
-    </div>
-    <div class="mode" role="group" aria-label="Modo de vista">
-      <button type="button" id="mode-game" aria-pressed="true">🎮 Juego</button>
-      <button type="button" id="mode-eng" aria-pressed="false">🛠 Ingeniero</button>
+
+  <header class="masthead">
+    <p class="kicker"><span>Imprenta-ferrería</span><span>Edición del <time id="today"></time></span><span>Dos tintas</span></p>
+    <h1>La Fábrica</h1>
+    <p class="motto">«Aquí no se inventa nada: o está en el boletín o no está.»</p>
+    <p class="motto-sub">Sin atajos, sin inventos y con ficha para cada cosa.</p>
+    <div class="masthead-row">
+      <p class="lede">Cinco oficios leen el Boletín Oficial del País Vasco. Lo que ves es la repetición de trazas reales: quién respondió, con qué proveedor, cuánto tardó y dónde se atascó la máquina.</p>
+      <div class="mode" role="group" aria-label="Modo de vista">
+        <button type="button" id="mode-game" aria-pressed="true"><b>Juego</b><small>ver la planta</small></button>
+        <button type="button" id="mode-eng" aria-pressed="false"><b>Ingeniero</b><small>abrir el libro de registro</small></button>
+      </div>
     </div>
   </header>
 
   <main>
-    <section class="stage" aria-label="Fábrica">
+    <section class="stage sheet" aria-labelledby="plate-h">
+      <h2 id="plate-h" class="plate-title"><span>Lámina I</span> Planta de la fábrica <small>plano y alzado</small></h2>
       <div class="controls">
         <label>Ejecución <select id="run-select"></select></label>
-        <button type="button" id="play">⏸ Pausa</button>
-        <button type="button" id="restart">↺ Reiniciar</button>
+        <button type="button" class="key" id="play">⏸ Pausa</button>
+        <button type="button" class="key" id="restart">↺ Reiniciar</button>
         <label>Velocidad
           <select id="speed"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
         </label>
         <span id="sample-badge" class="badge" hidden>Datos de ejemplo</span>
       </div>
-      <div id="canvas-wrap" role="img" aria-label="Fábrica isométrica con cinco máquinas en una cinta transportadora: ingestor, retriever, answerer, verifier y evaluator. Las disposiciones del BOPV viajan por la cinta. La lista de agentes y el registro de debajo describen lo mismo en texto."></div>
-      <p id="caption" class="caption" role="status" aria-live="polite">Cargando…</p>
+      <div id="canvas-wrap" role="img" aria-label="Grabado isométrico de una fábrica con cinco máquinas y sus operarios junto a una cinta transportadora: ingestor, retriever, answerer, verifier y evaluator. Un expediente de cartulina con una disposición del BOPV viaja por la cinta. La lista de agentes y el pie de grabado describen lo mismo en texto."></div>
+      <p id="caption" class="caption" role="status" aria-live="polite">Encendiendo las máquinas…</p>
+      <h3 class="crew-h">La plantilla <small>oficios y mal genio</small></h3>
       <ul id="agents" class="agents" aria-label="Agentes"></ul>
-      <details class="legend"><summary>Leyenda</summary>
-        <p><b>✓</b> terminado · <b>▲</b> aviso o proveedor de reserva (fallback) · <b>✕</b> atascado por error · <b>…</b> trabajando · <b>–</b> en reposo. Cada estado lleva símbolo y texto, no solo color.</p>
+      <details class="legend"><summary>Leyenda del grabado</summary>
+        <p><b>✓</b> terminado · <b>▲</b> aviso: proveedor de reserva (fallback) o sin respaldo · <b>✕</b> atascado por error · <b>…</b> trabajando · <b>–</b> en reposo. Cada estado lleva símbolo y texto: el color solo decora. Si una máquina se atasca, entra el operario de reserva (boina) con el proveedor siguiente.</p>
       </details>
     </section>
 
-    <aside id="eng" class="eng" aria-label="Panel de ingeniero" hidden>
-      <section><h2>Métricas agregadas</h2><div id="metrics"></div></section>
-      <section><h2 id="agent-title">Traza del agente</h2><div id="agent-detail"><p class="muted">Haz clic en una máquina o en un agente de la lista.</p></div></section>
-      <section><h2>Registro de la ejecución</h2><ol id="log" class="log"></ol></section>
+    <aside id="eng" class="eng ledger" aria-label="Libro de registro (panel de ingeniero)" hidden>
+      <section><h2>Libro de registro <small>el debe y el haber de las llamadas</small></h2><div id="metrics"></div></section>
+      <section><h2 id="agent-title">Traza del agente</h2><div id="agent-detail"><p class="muted">Haz clic en una máquina o en una ficha de la plantilla.</p></div></section>
+      <section><h2>Diario de la ejecución</h2><ol id="log" class="log"></ol></section>
     </aside>
   </main>
 
-  <section id="ask" class="ask" aria-labelledby="ask-h">
-    <h2 id="ask-h">Pregunta al asistente</h2>
-    <form id="ask-form">
-      <label for="q">Una pregunta sobre el BOPV (en castellano)</label>
-      <div class="row">
-        <input id="q" name="q" type="text" maxlength="300" placeholder="Ej.: ¿Cuándo termina el plazo de las ayudas a la contratación?" required>
-        <button type="submit" id="ask-btn">Preguntar</button>
-      </div>
-      <p id="quota" class="muted"></p>
-    </form>
+  <section id="ask" class="ask sheet" aria-labelledby="ask-h">
+    <h2 id="ask-h">Pregunta al asistente <small>ventanilla abierta de lunes a siempre</small></h2>
+    <div class="ask-grid">
+      <form id="ask-form">
+        <label for="q">Una pregunta sobre el BOPV, en castellano. Si no está en el boletín, lo dirá.</label>
+        <div class="row">
+          <input id="q" name="q" type="text" maxlength="300" placeholder="¿Cuándo termina el plazo de las ayudas a la contratación?" required>
+          <button type="submit" class="key" id="ask-btn">Sellar consulta</button>
+        </div>
+        <p id="quota" class="muted"></p>
+      </form>
+      <div class="punch" aria-hidden="true"><span class="punch-t">CONSULTAS DE HOY</span><div id="punch" class="holes"></div></div>
+    </div>
     <div id="answer" aria-live="polite"></div>
   </section>
 
-  <footer>Proyecto de portafolio. Modo estático: sin coste por visitante. Assets propios (formas isométricas) — ver web/CREDITS.md en el repositorio.</footer>
+  <footer>
+    <p>Composición en Bevan, Old Standard TT y Courier Prime. Impreso a dos tintas, con el ligero desregistro de las imprentas de verdad. Sin coste por visitante: los expedientes son trazas grabadas. Fuentes y créditos en <code>web/CREDITS.md</code>.</p>
+  </footer>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
