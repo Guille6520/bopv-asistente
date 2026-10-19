@@ -11,11 +11,12 @@ Un evento JSON por línea. Los escribe `bopv_assistant.trace.emit`. Campos comun
 | `run_id` | string | Agrupa todos los eventos de una misma pregunta o ejecución |
 | `ts` | string ISO 8601 UTC | Momento del evento |
 | `agent` | string | Quién actúa: `retriever`, `reranker`, `answerer`, `verifier`, `ingestor`, `evaluator`… |
-| `kind` | string | `llm_call`, `retrieval`, `verification`, `answer`, `eval_result` |
+| `kind` | string | `llm_call`, `ingest`, `retrieval`, `verification`, `answer`, `eval_result` |
 
 Campos por tipo de evento:
 
 - `llm_call`: `role` (`answer` o `eval`), `provider`, `model`, `status` (`ok`, `fallback` o `error`), `error` (texto o null), `latency_ms`, `prompt_tokens`, `completion_tokens`, `attempt`.
+- `ingest`: `lang`, `period` (`AAAA-MM`), `acts` (disposiciones descargadas), `latency_ms`. Lo emite `bopv_assistant.daily`.
 - `retrieval`: `query`, `top_k`, `latency_ms`, `hits`: lista de `{ "act_id", "chunk_id", "score" }`.
 - `verification`: `claims_total`, `claims_supported`, `passed` (bool), `latency_ms`.
 - `answer`: `question`, `abstained` (bool), `citations`: lista de `act_id`, `latency_ms`.

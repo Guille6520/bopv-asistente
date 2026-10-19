@@ -12,6 +12,11 @@ const PRICES = {
   'openai/gpt-oss-120b': [0.15, 0.6],
   'gpt-oss-120b': [0.15, 0.6],
   'gemini-2.5-flash': [0.3, 2.5],
+  // Modelos alojados gratis en build.nvidia.com (servicio de prueba): coste real 0.
+  'openai/gpt-oss-20b': [0, 0],
+  'nvidia/nemotron-3-super-120b-a12b': [0, 0],
+  'nvidia/nemotron-3.5-lightning-30b-a3b': [0, 0],
+  'stepfun-ai/step-5-preview': [0, 0],
 };
 export function estimateCost(ev) {
   const p = PRICES[ev.model];
