@@ -4,6 +4,7 @@ Cada rol (answer, eval) tiene una cadena ordenada de proveedores; cada proveedor
 modelos y varias claves. Se salta lo que no tiene clave y pasa al siguiente ante 429, 5xx, timeout,
 modelo retirado o respuesta vacía. Cada intento queda en la traza.
 """
+import json
 import os
 import time
 from dataclasses import dataclass, field
@@ -18,6 +19,8 @@ load_dotenv()
 
 COOLDOWN_SECONDS = 60
 LONG_COOLDOWN_SECONDS = 600
+EMPTY_REPLY_COOLDOWN_SECONDS = 5  # una respuesta vacía suele ser tope de tokens (razonamiento), no un modelo caído
+MAX_WAIT_SECONDS = 30
 DEFAULT_TIMEOUT = 45
 
 
@@ -56,6 +59,19 @@ class Provider:
     def models(self) -> list[str]:
         return self.models_for()
 
+    def params_for(self, model: str) -> dict:
+        """Parámetros extra del cuerpo de la petición para un modelo, desde *_MODEL_PARAMS (JSON {modelo: {…}}).
+
+        Sirven para apagar o limitar el razonamiento (p. ej. chat_template_kwargs.enable_thinking=false), que en las
+        capas gratuitas gasta el tope de tokens y deja respuestas vacías.
+        """
+        raw = os.environ.get(self.model_env + "_PARAMS", "")
+        try:
+            extra = json.loads(raw)[model] if raw else {}
+        except (ValueError, KeyError, TypeError):
+            return {}
+        return extra if isinstance(extra, dict) else {}
+
 
 # Los modelos por defecto pueden haberse retirado (gpt-oss-120b ya no está en NVIDIA desde octubre de 2026):
 # se sobrescriben con *_MODELS en .env sin tocar el código.
@@ -73,10 +89,10 @@ CHAINS = {
 
 
 class AllProvidersFailed(RuntimeError):
-    def __init__(self, role: str, attempts: list[dict]):
+    def __init__(self, role: str, attempts: list[dict], cooling: bool = False):
         self.attempts = attempts
         detail = "; ".join(f"{a['provider']}/{a.get('model', '?')}: {a['error']}" for a in attempts) \
-            or "ningún proveedor con clave"
+            or ("todos los modelos están en enfriamiento tras fallos recientes" if cooling else "ningún proveedor con clave")
         super().__init__(f"Todos los proveedores fallaron para '{role}' ({detail})")
 
 
@@ -114,12 +130,27 @@ class LLMRouter:
                  max_tokens: int = 1024, temperature: float = 0.0) -> LLMResult:
         run_id = run_id or trace.new_run_id()
         attempts: list[dict] = []
+        result, wait = self._pass(role, messages, agent, run_id, max_tokens, temperature, attempts)
+        if result is None and wait is not None and wait <= MAX_WAIT_SECONDS:
+            # Todo lo disponible está enfriándose (límites de velocidad): esperar un poco sale mejor que fallar al instante.
+            time.sleep(wait + 0.2)
+            result, _ = self._pass(role, messages, agent, run_id, max_tokens, temperature, attempts)
+        if result is None:
+            raise AllProvidersFailed(role, attempts, cooling=wait is not None)
+        return result
+
+    def _pass(self, role, messages, agent, run_id, max_tokens, temperature, attempts):
+        """Recorre la cadena una vez. Devuelve (resultado o None, segundos hasta que acabe el primer enfriamiento
+        encontrado, o None si no se saltó nada por estar enfriándose)."""
+        soonest: float | None = None
         for name in self.chains[role]:
             provider = self.providers[name]
             keys = provider.api_keys
             for model in provider.models_for(role):
                 for index, key in enumerate(keys):
-                    if self._cooling(name, model, index):
+                    remaining = self._cooling(name, model, index)
+                    if remaining > 0:
+                        soonest = remaining if soonest is None else min(soonest, remaining)
                         continue
                     started = time.monotonic()
                     try:
@@ -134,18 +165,19 @@ class LLMRouter:
                             break
                         continue
                     result.latency_ms = int((time.monotonic() - started) * 1000)
-                    result.attempts = attempts
+                    result.attempts = list(attempts)
                     trace.emit(run_id, agent, "llm_call", self.trace_dir, role=role, provider=name, model=result.model,
                                status="ok" if not attempts else "fallback", error=None, latency_ms=result.latency_ms,
                                prompt_tokens=result.prompt_tokens, completion_tokens=result.completion_tokens,
                                attempt=len(attempts) + 1)
-                    return result
-        raise AllProvidersFailed(role, attempts)
+                    return result, soonest
+        return None, soonest
 
-    def _cooling(self, name: str, model: str, index: int) -> bool:
+    def _cooling(self, name: str, model: str, index: int) -> float:
+        """Segundos que quedan de enfriamiento para esta combinación (0 si está disponible)."""
         now = time.monotonic()
-        return self._cooldown_until.get((name, model, None), 0) > now or \
-            self._cooldown_until.get((name, model, index), 0) > now
+        until = max(self._cooldown_until.get((name, model, None), 0), self._cooldown_until.get((name, model, index), 0))
+        return max(0.0, until - now)
 
     def _cool(self, name: str, model: str, index: int, exc: _CallFailed) -> None:
         until = time.monotonic() + (exc.cooldown or COOLDOWN_SECONDS)
@@ -157,7 +189,8 @@ class LLMRouter:
             response = self.client.post(
                 f"{provider.base_url}/chat/completions",
                 headers={"Authorization": f"Bearer {key}"},
-                json={"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": temperature},
+                json={"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": temperature,
+                      **provider.params_for(model)},
             )
         except httpx.HTTPError as exc:
             raise _CallFailed(type(exc).__name__, "model") from exc
@@ -174,7 +207,7 @@ class LLMRouter:
         data = response.json()
         text = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
         if not text.strip():
-            raise _CallFailed("respuesta vacía", "model")
+            raise _CallFailed("respuesta vacía", "model", EMPTY_REPLY_COOLDOWN_SECONDS)
         usage = data.get("usage") or {}
         return LLMResult(text=text, provider=provider.name, model=data.get("model") or model,
                          prompt_tokens=usage.get("prompt_tokens", 0), completion_tokens=usage.get("completion_tokens", 0),

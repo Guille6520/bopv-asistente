@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import trace
-from .llm_router import LLMRouter
+from .llm_router import AllProvidersFailed, LLMRouter
 from .retrieval import FastEmbedder, HybridIndex, strip_accents
 
 ABSTAIN_TEXT = "No lo encuentro en las disposiciones del BOPV de las que dispongo."
@@ -23,8 +23,20 @@ Devuelve únicamente un objeto JSON con esta forma:
 {"abstain": false, "answer": "respuesta breve y precisa", "citations": [{"act_id": "2026/09/1234", "quote": "texto copiado literalmente del fragmento"}]}
 Reglas:
 - Cada cita lleva el act_id del fragmento y un extracto copiado LITERALMENTE (carácter por carácter, sin resumir ni modificar) que respalde la respuesta; entre 4 y 40 palabras.
+- Si la pregunta compara o elige entre varios elementos («¿cuál es mayor?», «¿qué ámbito tiene más?»), incluye UNA cita por cada elemento comparado, con su cifra o dato, y razona solo con esas citas.
 - Si los fragmentos no contienen la respuesta, devuelve {"abstain": true, "answer": "", "citations": []}.
 - No inventes datos, cifras, fechas ni nombres."""
+
+REWRITE_PROMPT = """Reescribe la pregunta del usuario como una consulta de búsqueda para el Boletín Oficial del País Vasco.
+Si está en otro idioma, tradúcela al castellano. Usa el vocabulario formal de las disposiciones (convocatoria, plazo de presentación de solicitudes, importe, dotación, bases, resolución, requisitos…) y conserva los nombres propios, siglas y números.
+Responde solo con la consulta, en una línea."""
+
+SUPPORT_PROMPT = """Eres un revisor estricto. Recibes una pregunta, una respuesta y los extractos literales del BOPV que la respaldan.
+Comprueba tres cosas por separado y devuelve únicamente JSON:
+{"concrete": true|false, "answers_question": true|false, "quote_supports": true|false, "reason": "motivo breve"}
+- "concrete": la pregunta por sí sola identifica de qué convocatoria, trámite, organismo o disposición habla. «¿Cuál es el plazo?» o «¿cuánto cuesta?» sin decir de qué NO son concretas (false).
+- "answers_question": la respuesta contesta justo lo que se pregunta (no otro plazo, importe o asunto parecido).
+- "quote_supports": los extractos dicen directamente lo que afirma la respuesta."""
 
 
 @dataclass
@@ -72,6 +84,47 @@ def parse_reply(text: str) -> dict | None:
     except json.JSONDecodeError:
         return None
     return data if isinstance(data, dict) else None
+
+
+def rewrite_query(router: LLMRouter, question: str, run_id: str, trace_dir: Path | None = None) -> str:
+    """Reformula la pregunta (coloquial, en otro idioma…) como consulta formal. Si el modelo falla, devuelve la original."""
+    started = time.monotonic()
+    try:
+        reply = router.complete("answer", [{"role": "system", "content": REWRITE_PROMPT},
+                                           {"role": "user", "content": question}],
+                                agent="rewriter", run_id=run_id, max_tokens=1500)
+        lines = [line.strip(" \"'«»") for line in reply.text.splitlines() if line.strip()]
+        rewritten = lines[0][:300] if lines else question
+    except AllProvidersFailed:
+        rewritten = question
+    trace.emit(run_id, "rewriter", "rewrite", trace_dir, original=question, rewritten=rewritten,
+               latency_ms=int((time.monotonic() - started) * 1000))
+    return rewritten
+
+
+def check_support(router: LLMRouter, question: str, answer_text: str, citations: list[Citation], run_id: str,
+                  trace_dir: Path | None = None) -> tuple[bool, str]:
+    """Un segundo modelo comprueba que los extractos respaldan la respuesta y que esta contesta lo preguntado.
+
+    Si el revisor no está disponible o no devuelve un veredicto legible no se bloquea la respuesta (las citas
+    literales ya se han verificado), pero queda anotado en la traza.
+    """
+    started = time.monotonic()
+    quotes = "\n".join(f"- [{c.act_id}] «{c.quote}»" for c in citations)
+    user = f"Pregunta: {question}\n\nRespuesta: {answer_text}\n\nExtractos:\n{quotes}"
+    supported, reason = True, "no comprobado"
+    try:
+        reply = router.complete("eval", [{"role": "system", "content": SUPPORT_PROMPT}, {"role": "user", "content": user}],
+                                agent="verifier", run_id=run_id, max_tokens=1500)
+        data = parse_reply(reply.text)
+        if data and any(isinstance(data.get(k), bool) for k in ("supported", "concrete", "answers_question", "quote_supports")):
+            checks = [data[k] for k in ("supported", "concrete", "answers_question", "quote_supports") if isinstance(data.get(k), bool)]
+            supported, reason = all(checks), str(data.get("reason", ""))[:300]
+    except AllProvidersFailed:
+        pass
+    trace.emit(run_id, "verifier", "support_check", trace_dir, passed=supported, reason=reason,
+               latency_ms=int((time.monotonic() - started) * 1000))
+    return supported, reason
 
 
 _default_index: HybridIndex | None = None
@@ -133,20 +186,29 @@ def answer(question: str, *, run_id: str | None = None, index: HybridIndex | Non
                            claims_supported=len(supported), passed=passed, attempt=attempt + 1,
                            latency_ms=int((time.monotonic() - verify_started) * 1000))
                 if passed:
-                    return AnswerResult(str(data["answer"]).strip(), False, supported, run_id)
-                bad = [c for c in claimed if c not in supported]
-                problem = ("Estas citas no aparecen literalmente en los fragmentos: "
-                           + "; ".join(f"«{c.quote[:120]}»" for c in bad) if bad else "No incluiste ninguna cita.")
-                problem += (" Copia el extracto exactamente como está en el fragmento (4 a 40 palabras) y con su act_id "
-                            "correcto; si no hay respaldo, abstente.")
+                    answer_text = str(data["answer"]).strip()
+                    ok, reason = check_support(router, question, answer_text, supported, run_id, trace_dir)
+                    if ok:
+                        return AnswerResult(answer_text, False, supported, run_id)
+                    problem = (f"Un revisor ha rechazado tu respuesta: {reason}. Contesta exactamente lo que se pregunta con "
+                               "otros extractos o, si los fragmentos no lo permiten o la pregunta es ambigua, abstente.")
+                else:
+                    bad = [c for c in claimed if c not in supported]
+                    problem = ("Estas citas no aparecen literalmente en los fragmentos: "
+                               + "; ".join(f"«{c.quote[:120]}»" for c in bad) if bad else "No incluiste ninguna cita.")
+                    problem += (" Copia el extracto exactamente como está en el fragmento (4 a 40 palabras) y con su "
+                                "act_id correcto; si no hay respaldo, abstente.")
             messages += [{"role": "assistant", "content": reply.text}, {"role": "user", "content": problem}]
         return None
 
     result = try_answer(hits)
     if result is None and escalate_k > top_k:
-        # Disposiciones muy largas (decenas de fragmentos) dejan la evidencia fuera de los primeros k: solo si el
-        # modelo se abstiene se reintenta con un contexto mayor, para no pagar siempre el contexto grande.
-        wider = index.search(question, escalate_k, run_id=run_id, trace_dir=trace_dir)
-        if len(wider) > len(hits):
+        # Segunda oportunidad solo tras una abstención, para no pagar siempre el coste: el reescritor pasa la pregunta
+        # (coloquial, en otro idioma…) a vocabulario de boletín y se busca con un contexto mayor, porque las
+        # disposiciones muy largas dejan la evidencia fuera de los primeros k.
+        rewritten = rewrite_query(router, question, run_id, trace_dir)
+        wider = index.search(f"{question} {rewritten}" if rewritten != question else question, escalate_k,
+                             run_id=run_id, trace_dir=trace_dir)
+        if len(wider) > len(hits) or rewritten != question:
             result = try_answer(wider)
     return finish(result or abstention)

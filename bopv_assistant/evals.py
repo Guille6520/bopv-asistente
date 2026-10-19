@@ -259,6 +259,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     questions = load_questions(args.questions)
+    custom_set = args.questions != QUESTIONS_PATH
     partial = bool(args.limit or args.only)
     if args.only:
         wanted = {i.strip() for i in args.only.split(",") if i.strip()}
@@ -266,8 +267,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.limit:
         questions = questions[: args.limit]
     # Una ejecución parcial escribe en archivos aparte para no pisar el informe de la batería completa.
-    report_path = args.report if not partial or args.report != REPORT_PATH else REPORT_PATH.with_name("report.partial.md")
-    results_path = RESULTS_PATH.with_name("results.partial.jsonl") if partial else RESULTS_PATH
+    report_path, results_path = args.report, RESULTS_PATH
+    if custom_set and args.report == REPORT_PATH:  # otro conjunto (p. ej. stress.jsonl): archivos con su propio nombre
+        report_path = REPORT_PATH.with_name(f"{args.questions.stem}.report.md")
+        results_path = RESULTS_PATH.with_name(f"{args.questions.stem}.results.jsonl")
+    elif partial:
+        report_path = REPORT_PATH.with_name("report.partial.md") if args.report == REPORT_PATH else args.report
+        results_path = RESULTS_PATH.with_name("results.partial.jsonl")
     answer_fn, label = resolve_answer_fn(args.stub)
     router = None
     if not args.no_judge:

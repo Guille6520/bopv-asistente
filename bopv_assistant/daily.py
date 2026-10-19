@@ -22,7 +22,7 @@ def ingest_current_month(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     run_id = trace.new_run_id()
     with httpx.Client(timeout=60, follow_redirects=True) as client:
-        for lang in LANGS:
+        for lang in ("es",):  # solo castellano: el euskera queda fuera del proyecto
             started = time.monotonic()
             records = fetch_month(client, now.year, now.month, lang)
             path = out / f"{now.year}-{now.month:02d}.{lang}.jsonl"

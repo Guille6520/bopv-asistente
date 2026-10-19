@@ -10,14 +10,16 @@ Un evento JSON por línea. Los escribe `bopv_assistant.trace.emit`. Campos comun
 |---|---|---|
 | `run_id` | string | Agrupa todos los eventos de una misma pregunta o ejecución |
 | `ts` | string ISO 8601 UTC | Momento del evento |
-| `agent` | string | Quién actúa: `retriever`, `reranker`, `answerer`, `verifier`, `ingestor`, `evaluator`… |
-| `kind` | string | `llm_call`, `ingest`, `retrieval`, `verification`, `answer`, `eval_result` |
+| `agent` | string | Quién actúa: `retriever`, `reranker`, `rewriter`, `answerer`, `verifier`, `ingestor`, `evaluator`… |
+| `kind` | string | `llm_call`, `ingest`, `retrieval`, `rewrite`, `verification`, `support_check`, `answer`, `eval_result` |
 
 Campos por tipo de evento:
 
 - `llm_call`: `role` (`answer` o `eval`), `provider`, `model`, `status` (`ok`, `fallback` o `error`), `error` (texto o null), `latency_ms`, `prompt_tokens`, `completion_tokens`, `attempt`.
 - `ingest`: `lang`, `period` (`AAAA-MM`), `acts` (disposiciones descargadas), `latency_ms`. Lo emite `bopv_assistant.daily`.
 - `retrieval`: `query`, `top_k`, `latency_ms`, `hits`: lista de `{ "act_id", "chunk_id", "score" }`.
+- `rewrite`: `original`, `rewritten`, `latency_ms`. Lo emite el agente `rewriter` (reformula la pregunta tras una abstención).
+- `support_check`: `passed` (bool), `reason`, `latency_ms`. Lo emite el agente `verifier`: un segundo modelo comprueba que los extractos respaldan la respuesta y que esta contesta lo preguntado.
 - `verification`: `claims_total`, `claims_supported`, `passed` (bool), `latency_ms`.
 - `answer`: `question`, `abstained` (bool), `citations`: lista de `act_id`, `latency_ms`.
 - `eval_result`: `question_id`, `correct` (bool), `citation_ok` (bool), `abstained` (bool), `notes`.
@@ -43,7 +45,7 @@ Cualquier respuesta con `abstained=False` debe tener al menos una cita. Todas la
 
 ## 3. Datos de entrada
 
-`data/raw/AAAA-MM.es.jsonl` y `.eu.jsonl`, generados por `bopv_assistant.ingest`. Campos: `id`, `lang`, `title`, `publish_date`, `disposal_date`, `department`, `issuing_body`, `normative_range`, `state`, `territorial_scope`, `section`, `themes`, `text`.
+`data/raw/AAAA-MM.es.jsonl`, generado por `bopv_assistant.ingest`. Campos: `id`, `lang`, `title`, `publish_date`, `disposal_date`, `department`, `issuing_body`, `normative_range`, `state`, `territorial_scope`, `section`, `themes`, `text`.
 
 ## 4. Datos para la web de la fábrica
 

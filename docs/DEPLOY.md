@@ -38,7 +38,8 @@ Variables de entorno de la API:
 
 | Variable | Por defecto | Para qué |
 |---|---|---|
-| `NVIDIA_API_KEYS`, `NVIDIA_MODELS` | — | Claves y modelos (igual que en `.env`) |
+| `NVIDIA_API_KEYS`, `NVIDIA_MODELS`, `NVIDIA_MODELS_EVAL` | — | Claves y modelos (igual que en `.env`) |
+| `NVIDIA_MODEL_PARAMS` | — | JSON por modelo para apagar el razonamiento (ver `.env.example`). **Imprescindible**: sin él los modelos con razonamiento gastan el tope de tokens y devuelven respuestas vacías |
 | `DAILY_LIMIT_PER_IP` | 5 | Preguntas al día por visitante (se guarda solo un hash de la IP) |
 | `DAILY_LIMIT_GLOBAL` | 300 | Tope diario total: protege las cuotas gratuitas |
 | `CACHE_TTL_HOURS` | 24 | Una pregunta repetida se sirve de caché y no gasta cupo |

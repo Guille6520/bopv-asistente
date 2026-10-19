@@ -37,12 +37,28 @@ def index():
     return HybridIndex(chunk_acts(ACTS), ACTS, FakeEmbedder(), cache_dir=None)
 
 
-def make_router(tmp_path, content, monkeypatch):
+def scripted_router(tmp_path, monkeypatch, responder):
+    """Router cuyo modelo simulado responde con responder(kind, mensajes), donde kind es answer, support o rewrite."""
     monkeypatch.setenv("TEST_KEY", "k")
+    calls = []
+
+    def handler(request):
+        messages = json.loads(request.content)["messages"]
+        system = messages[0]["content"]
+        kind = "support" if "revisor estricto" in system else "rewrite" if "Reescribe" in system else "answer"
+        calls.append((kind, messages))
+        return httpx.Response(200, json={"model": "m", "choices": [{"message": {"content": responder(kind, messages)}}], "usage": {}})
+
     provider = {"p": Provider("p", "https://p.test/v1", "TEST_KEY", "TEST_MODEL", "m")}
-    handler = lambda request: httpx.Response(200, json={"model": "m", "choices": [{"message": {"content": content}}], "usage": {}})
-    return LLMRouter(chains={"answer": ["p"]}, providers=provider, client=httpx.Client(transport=httpx.MockTransport(handler)),
-                     trace_dir=tmp_path)
+    router = LLMRouter(chains={"answer": ["p"], "eval": ["p"]}, providers=provider,
+                       client=httpx.Client(transport=httpx.MockTransport(handler)), trace_dir=tmp_path)
+    router.calls = calls
+    return router
+
+
+def make_router(tmp_path, content, monkeypatch):
+    """El modelo simulado devuelve siempre el mismo contenido (el revisor, al no ser legible, no bloquea)."""
+    return scripted_router(tmp_path, monkeypatch, lambda kind, messages: content)
 
 
 def events(tmp_path):
@@ -84,7 +100,7 @@ def test_answer_with_valid_citation(index, tmp_path, monkeypatch):
     result = answer("¿Qué beca de investigación se concede?", run_id="r1", index=index,
                     router=make_router(tmp_path, reply, monkeypatch), trace_dir=tmp_path)
     assert not result.abstained and result.citations[0].act_id == ACT_B["id"] and result.run_id == "r1"
-    assert [e["kind"] for e in events(tmp_path)] == ["retrieval", "llm_call", "verification", "answer"]
+    assert [e["kind"] for e in events(tmp_path)] == ["retrieval", "llm_call", "verification", "llm_call", "support_check", "answer"]
     assert [e for e in events(tmp_path) if e["kind"] == "verification"][0]["passed"] is True
 
 
@@ -97,46 +113,60 @@ def test_answer_abstains_on_fabricated_quote(index, tmp_path, monkeypatch):
     assert [e for e in events(tmp_path) if e["kind"] == "answer"][0]["abstained"] is True
 
 
+GOOD = json.dumps({"abstain": False, "answer": "Cincuenta mil euros.",
+                   "citations": [{"act_id": ACT_B["id"], "quote": "beca de investigación a la Universidad del País Vasco por importe de 50.000 euros"}]})
+BAD = json.dumps({"abstain": False, "answer": "Cincuenta mil euros.",
+                  "citations": [{"act_id": ACT_B["id"], "quote": "se concede una beca de cincuenta mil euros a la universidad"}]})
+ABSTAIN = json.dumps({"abstain": True, "answer": "", "citations": []})
+SUPPORTED = json.dumps({"supported": True, "reason": "ok"})
+
+
 def test_answer_repairs_a_misquoted_citation_once(index, tmp_path, monkeypatch):
-    monkeypatch.setenv("TEST_KEY", "k")
-    bad = json.dumps({"abstain": False, "answer": "Cincuenta mil euros.",
-                      "citations": [{"act_id": ACT_B["id"], "quote": "se concede una beca de cincuenta mil euros a la universidad"}]})
-    good = json.dumps({"abstain": False, "answer": "Cincuenta mil euros.",
-                       "citations": [{"act_id": ACT_B["id"], "quote": "beca de investigación a la Universidad del País Vasco por importe de 50.000 euros"}]})
-    sent = []
-
-    def handler(request):
-        body = json.loads(request.content)
-        sent.append(body["messages"])
-        return httpx.Response(200, json={"model": "m", "choices": [{"message": {"content": bad if len(sent) == 1 else good}}], "usage": {}})
-
-    provider = {"p": Provider("p", "https://p.test/v1", "TEST_KEY", "TEST_MODEL", "m")}
-    router = LLMRouter(chains={"answer": ["p"]}, providers=provider,
-                       client=httpx.Client(transport=httpx.MockTransport(handler)), trace_dir=tmp_path)
+    answers = iter([BAD, GOOD])
+    router = scripted_router(tmp_path, monkeypatch, lambda kind, m: next(answers) if kind == "answer" else SUPPORTED)
     result = answer("¿Qué beca se concede?", index=index, router=router, trace_dir=tmp_path)
-    assert not result.abstained and len(sent) == 2
-    assert "no aparecen literalmente" in sent[1][-1]["content"]
+    assert not result.abstained and [k for k, _ in router.calls] == ["answer", "answer", "support"]
+    assert "no aparecen literalmente" in router.calls[1][1][-1]["content"]
     assert [e["passed"] for e in events(tmp_path) if e["kind"] == "verification"] == [False, True]
 
 
 def test_answer_escalates_to_wider_context_only_after_abstaining(index, tmp_path, monkeypatch):
-    monkeypatch.setenv("TEST_KEY", "k")
-    good = json.dumps({"abstain": False, "answer": "Cincuenta mil euros.",
-                       "citations": [{"act_id": ACT_B["id"], "quote": "beca de investigación a la Universidad del País Vasco por importe de 50.000 euros"}]})
-    sizes = []
+    def responder(kind, messages):
+        if kind == "support":
+            return SUPPORTED
+        if kind == "rewrite":
+            return "beca de investigación Universidad del País Vasco"
+        return GOOD if messages[1]["content"].count("[act_id:") > 1 else ABSTAIN
 
-    def handler(request):
-        user = json.loads(request.content)["messages"][1]["content"]
-        sizes.append(user.count("[act_id:"))
-        reply = good if sizes[-1] > 1 else json.dumps({"abstain": True, "answer": "", "citations": []})
-        return httpx.Response(200, json={"model": "m", "choices": [{"message": {"content": reply}}], "usage": {}})
-
-    provider = {"p": Provider("p", "https://p.test/v1", "TEST_KEY", "TEST_MODEL", "m")}
-    router = LLMRouter(chains={"answer": ["p"]}, providers=provider,
-                       client=httpx.Client(transport=httpx.MockTransport(handler)), trace_dir=tmp_path)
+    router = scripted_router(tmp_path, monkeypatch, responder)
     result = answer("beca de investigación", index=index, router=router, trace_dir=tmp_path, top_k=1, escalate_k=4)
-    assert not result.abstained and sizes == [1, 4]
+    assert not result.abstained and [k for k, _ in router.calls] == ["answer", "rewrite", "answer", "support"]
     assert [e["top_k"] for e in events(tmp_path) if e["kind"] == "retrieval"] == [1, 4]
+    assert [e["rewritten"] for e in events(tmp_path) if e["kind"] == "rewrite"] == ["beca de investigación Universidad del País Vasco"]
+
+
+def test_reviewer_rejection_leads_to_repair_then_abstention(index, tmp_path, monkeypatch):
+    verdict = json.dumps({"supported": False, "reason": "la pregunta es demasiado vaga"})
+    router = scripted_router(tmp_path, monkeypatch, lambda kind, m: verdict if kind == "support" else GOOD if kind == "answer" else "consulta")
+    result = answer("¿Cuál es el plazo?", index=index, router=router, trace_dir=tmp_path)
+    assert result.abstained and result.citations == []
+    repair = [m for k, m in router.calls if k == "answer"][1][-1]["content"]
+    assert "revisor ha rechazado" in repair and "demasiado vaga" in repair
+    assert [e["passed"] for e in events(tmp_path) if e["kind"] == "support_check"][0] is False
+
+
+def test_vague_question_is_rejected_even_if_the_quote_supports_the_answer(index, tmp_path, monkeypatch):
+    verdict = json.dumps({"concrete": False, "answers_question": True, "quote_supports": True, "reason": "no dice de qué convocatoria habla"})
+    router = scripted_router(tmp_path, monkeypatch, lambda kind, m: verdict if kind == "support" else GOOD if kind == "answer" else "consulta")
+    assert answer("¿Cuál es el plazo?", index=index, router=router, trace_dir=tmp_path).abstained
+
+
+def test_reviewer_failure_does_not_block_a_verified_answer(index, tmp_path, monkeypatch):
+    router = scripted_router(tmp_path, monkeypatch, lambda kind, m: GOOD if kind == "answer" else "no es json")
+    result = answer("¿Qué beca de investigación se concede?", index=index, router=router, trace_dir=tmp_path)
+    assert not result.abstained
+    check = [e for e in events(tmp_path) if e["kind"] == "support_check"][0]
+    assert check["passed"] is True and check["reason"] == "no comprobado"
 
 
 def test_answer_abstains_when_model_abstains_or_replies_garbage(index, tmp_path, monkeypatch):
