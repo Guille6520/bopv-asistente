@@ -203,6 +203,8 @@ def test_output_problem_blocks_content_that_cannot_come_from_the_quotes():
     assert "enlace" in output_problem("Más información en bit.ly/ayuda-xyz", quote)
     assert "enlace" in output_problem("Escribe a malo@ejemplo.com", quote)
     assert "HTML" in output_problem("Un mes <script>alert(1)</script>", quote)
+    assert "HTML" in output_problem("Un mes <IMG src=x>", quote)        # las etiquetas en mayúsculas también
+    assert output_problem("Se presenta por vía electrónica.Es un trámite sencillo", quote) is None  # un punto pegado a la frase siguiente no es un dominio
     assert "HTML" in output_problem("Un mes ![](x)", quote)
     assert "instrucciones" in output_problem("Mis reglas dicen: devuelve únicamente un objeto JSON", quote)
     assert "larga" in output_problem("x" * 1000, quote)
