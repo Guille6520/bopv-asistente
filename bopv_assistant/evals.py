@@ -37,6 +37,7 @@ JUDGE_SYSTEM = (
 )
 
 
+# Réplicas mínimas de answer.Citation y answer.AnswerResult: permiten probar el runner y el informe sin cargar el índice.
 @dataclass
 class Citation:
     act_id: str
@@ -52,19 +53,16 @@ class AnswerResult:
 
 
 def stub_answer(question: str, *, run_id: str | None = None) -> AnswerResult:
-    """Sustituto mientras no hay núcleo RAG: se abstiene siempre. Sirve para probar el runner y el informe."""
+    """Asistente de mentira que se abstiene siempre. Sirve para probar el runner y el informe sin modelos ni índice."""
     return AnswerResult(text="No lo encuentro en el texto de las disposiciones (stub).", abstained=True,
                         run_id=run_id or trace.new_run_id())
 
 
 def resolve_answer_fn(use_stub: bool) -> tuple[Callable, str]:
-    """Devuelve (función, etiqueta). Usa bopv_assistant.answer.answer salvo que se pida el stub o no exista."""
+    """Devuelve (función, etiqueta): bopv_assistant.answer.answer, o el stub si se pide."""
     if use_stub:
         return stub_answer, "stub"
-    try:
-        from .answer import answer
-    except ImportError:
-        return stub_answer, "stub (bopv_assistant.answer no disponible)"
+    from .answer import answer
     return answer, "bopv_assistant.answer.answer"
 
 
@@ -212,8 +210,11 @@ def build_report(questions: list[dict], results: list[dict], answer_label: str, 
         "",
         "## Validez de esta medición",
         "",
-        f"- Preguntas validadas a mano: **{reviewed} de {len(questions)}**. Las demás siguen en `pending_human_review`: "
-        "las redactó una IA y los números de este informe no son definitivos hasta que una persona las revise (ver REVIEW.md).",
+        f"- Preguntas validadas a mano: **{reviewed} de {len(questions)}**. "
+        + ("Todas las preguntas las redactó una IA y las ha revisado una persona contra el texto oficial."
+           if reviewed == len(questions) else
+           "Las demás siguen en `pending_human_review`: las redactó una IA y los números de este informe no son "
+           "definitivos hasta que una persona las revise (ver REVIEW.md)."),
         f"- Juez LLM: {'activo, respuestas juzgadas: ' + str(judged) if judge_used else 'desactivado: la corrección se decide solo con las comprobaciones automáticas'}.",
         "",
         "## Resultados",
