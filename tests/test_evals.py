@@ -161,7 +161,8 @@ def test_run_with_stub_emits_traces_and_report(questions, tmp_path):
     assert sum(r["correct"] for r in results) == sum(not q["answerable"] for q in questions)
     report = evals.build_report(questions, results, "stub", judge_used=False)
     assert "Abstención correcta" in report and "100% (10/10)" in report and "pending_human_review" in report
-    assert "0 de 50" in report
+    validated = sum(q["status"] == "validated" for q in questions)
+    assert f"{validated} de {len(questions)}" in report
 
 
 def test_oracle_answers_score_perfectly(questions, tmp_path):
