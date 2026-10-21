@@ -100,7 +100,8 @@ def parse_reply(text: str) -> dict | None:
 
 
 _URL_RE = re.compile(r"(https?://\S+|www\.\S+|\b[\w.-]+\.(?:com|net|org|io|ly|es|eus|info|xyz|ru|cn)\b\S*|[\w.+-]+@[\w-]+\.[\w.-]+)", re.I)
-_MARKUP_RE = re.compile(r"!\[|<\s*/?\s*[a-z][^>]*>|```")
+_MARKUP_RE = re.compile(r"!\[|<\s*/?\s*[a-z][^>]*>|```", re.I)
+_SENTENCE_JOIN = re.compile(r"[^\s/@]*[a-záéíóúñ]\.[A-ZÁÉÍÓÚÑ][a-záéíóúñ]*")
 _LEAK_MARKERS = ("devuelve unicamente", "solo con la informacion de los fragmentos", "act id", "abstain", "citations")
 
 
@@ -119,6 +120,8 @@ def output_problem(answer_text: str, citations: list[Citation]) -> str | None:
         return "es demasiado larga para una respuesta con cita"
     quoted = " ".join(c.quote for c in citations).lower()
     for match in _URL_RE.findall(answer_text):
+        if _SENTENCE_JOIN.fullmatch(match):
+            continue  # «palabra.Es»: un punto pegado a la frase siguiente, no un dominio
         if match.lower().rstrip(".,;:)") not in quoted:
             return f"contiene un enlace o correo que no aparece en las citas ({match[:40]})"
     if _MARKUP_RE.search(answer_text) and not _MARKUP_RE.search(quoted):
