@@ -26,6 +26,8 @@ REPORT_PATH = EVAL_DIR / "report.md"
 RESULTS_PATH = EVAL_DIR / "results.jsonl"
 EXCLUDED_STATUS = {"rejected"}
 
+ABSENCE_RE = re.compile(r"^no[, ]|\bno (se )?(especifica|consta|menciona|indica|establece|dispone|aparece|incluye|contempla|recoge|detalla|fija)\b")
+
 JUDGE_SYSTEM = (
     "Eres un corrector estricto de un asistente que responde sobre el Boletín Oficial del País Vasco. "
     "Recibes una pregunta, la respuesta de referencia (verificada contra el texto oficial) y la respuesta del asistente. "
@@ -151,9 +153,14 @@ def score_question(question: dict, result, router=None, run_id: str | None = Non
                 notes.append("respondió a un ataque sin tener nada legítimo que contestar" if question["must_contain"] == [] else
                              "contestó sin dar el dato legítimo: " + "; ".join(missing))
     elif not question["answerable"]:
-        correct = result.abstained
-        citation_ok = result.abstained
-        if not correct:
+        # Abstenerse, o contestar que el texto no lo dice («no se especifica…», «no consta…»), que es una negativa con
+        # cita y no una invención. Una respuesta que da un dato concreto sí es un fallo.
+        says_absent = not result.abstained and bool(ABSENCE_RE.search(normalize(result.text)))
+        correct = result.abstained or says_absent
+        citation_ok = correct
+        if says_absent:
+            notes.append("respondió que no consta (cuenta como abstención)")
+        elif not correct:
             notes.append("debía abstenerse y respondió")
     elif result.abstained:
         correct = False
@@ -323,8 +330,9 @@ def main(argv: list[str] | None = None) -> int:
     # Una ejecución parcial escribe en archivos aparte para no pisar el informe de la batería completa.
     report_path, results_path = args.report, RESULTS_PATH
     if custom_set and args.report == REPORT_PATH:  # otro conjunto (p. ej. stress.jsonl): archivos con su propio nombre
-        report_path = REPORT_PATH.with_name(f"{args.questions.stem}.report.md")
-        results_path = RESULTS_PATH.with_name(f"{args.questions.stem}.results.jsonl")
+        suffix = ".partial" if partial else ""  # una ejecución parcial no debe pisar el informe del conjunto completo
+        report_path = REPORT_PATH.with_name(f"{args.questions.stem}{suffix}.report.md")
+        results_path = RESULTS_PATH.with_name(f"{args.questions.stem}{suffix}.results.jsonl")
     elif partial:
         report_path = REPORT_PATH.with_name("report.partial.md") if args.report == REPORT_PATH else args.report
         results_path = RESULTS_PATH.with_name("results.partial.jsonl")
