@@ -155,7 +155,6 @@ def test_raises_when_everything_fails(tmp_path):
 def test_waits_for_the_soonest_cooldown_instead_of_failing(monkeypatch, tmp_path):
     import bopv_assistant.llm_router as module
     slept = []
-    monkeypatch.setattr(module.time, "sleep", lambda seconds: slept.append(seconds))
     router = make_router(lambda request: ok(), tmp_path)
     # Todo enfriándose durante 2 s (límites de velocidad): debe esperar y luego responder, no fallar al instante.
     for name, provider in PROVIDERS.items():
@@ -166,7 +165,7 @@ def test_waits_for_the_soonest_cooldown_instead_of_failing(monkeypatch, tmp_path
     assert len(slept) == 1 and 0 < slept[0] <= 3
 
 
-def test_error_message_says_cooling_instead_of_no_key(monkeypatch, tmp_path):
+def test_error_message_says_cooling_instead_of_no_key(tmp_path):
     import bopv_assistant.llm_router as module
     router = make_router(lambda request: ok(), tmp_path)
     for name, provider in PROVIDERS.items():
@@ -207,3 +206,11 @@ def test_per_call_extra_params_override_model_params(monkeypatch, tmp_path):
     router.complete("answer", MESSAGES, agent="test")
     router.complete("answer", MESSAGES, agent="test", extra={"chat_template_kwargs": {"enable_thinking": True}})
     assert seen == [{"enable_thinking": False}, {"enable_thinking": True}]
+
+
+def test_non_json_reply_counts_as_a_model_failure(tmp_path):
+    def handler(request):
+        return httpx.Response(200, text="<html>error</html>") if request.url.host == "a.test" else ok()
+
+    result = make_router(handler, tmp_path).complete("answer", MESSAGES, agent="test")
+    assert result.provider == "b"

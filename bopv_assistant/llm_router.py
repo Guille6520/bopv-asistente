@@ -201,8 +201,12 @@ class LLMRouter:
             raise _CallFailed(f"HTTP {status}", "model", LONG_COOLDOWN_SECONDS)
         if status >= 400:
             raise _CallFailed(f"HTTP {status}", "model")
-        data = response.json()
-        text = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+        try:
+            data = response.json()
+            text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+        except (ValueError, AttributeError, TypeError, IndexError):
+            # Un cuerpo que no es JSON o con otra forma cuenta como fallo del modelo (se prueba el siguiente), no como excepción.
+            raise _CallFailed("respuesta no válida", "model") from None
         if not text.strip():
             raise _CallFailed("respuesta vacía", "model", EMPTY_REPLY_COOLDOWN_SECONDS)
         usage = data.get("usage") or {}
