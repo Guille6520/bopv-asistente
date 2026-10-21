@@ -193,3 +193,17 @@ def test_per_model_params_are_sent_only_to_that_model(monkeypatch, tmp_path):
 def test_bad_params_json_is_ignored(monkeypatch, tmp_path):
     monkeypatch.setenv("TEST_MODEL_A_PARAMS", "{no es json")
     assert make_router(lambda request: ok(), tmp_path).complete("answer", MESSAGES, agent="test").provider == "a"
+
+
+def test_per_call_extra_params_override_model_params(monkeypatch, tmp_path):
+    monkeypatch.setenv("TEST_MODEL_A_PARAMS", json.dumps({"model-a": {"chat_template_kwargs": {"enable_thinking": False}}}))
+    seen = []
+
+    def handler(request):
+        seen.append(json.loads(request.content).get("chat_template_kwargs"))
+        return ok()
+
+    router = make_router(handler, tmp_path)
+    router.complete("answer", MESSAGES, agent="test")
+    router.complete("answer", MESSAGES, agent="test", extra={"chat_template_kwargs": {"enable_thinking": True}})
+    assert seen == [{"enable_thinking": False}, {"enable_thinking": True}]

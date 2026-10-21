@@ -40,19 +40,20 @@ def index():
 def scripted_router(tmp_path, monkeypatch, responder):
     """Router cuyo modelo simulado responde con responder(kind, mensajes), donde kind es answer, support o rewrite."""
     monkeypatch.setenv("TEST_KEY", "k")
-    calls = []
+    calls, bodies = [], []
 
     def handler(request):
         messages = json.loads(request.content)["messages"]
         system = messages[0]["content"]
         kind = "support" if "revisor estricto" in system else "rewrite" if "Reescribe" in system else "answer"
         calls.append((kind, messages))
+        bodies.append(json.loads(request.content))
         return httpx.Response(200, json={"model": "m", "choices": [{"message": {"content": responder(kind, messages)}}], "usage": {}})
 
     provider = {"p": Provider("p", "https://p.test/v1", "TEST_KEY", "TEST_MODEL", "m")}
     router = LLMRouter(chains={"answer": ["p"], "eval": ["p"]}, providers=provider,
                        client=httpx.Client(transport=httpx.MockTransport(handler)), trace_dir=tmp_path)
-    router.calls = calls
+    router.calls, router.bodies = calls, bodies
     return router
 
 
@@ -189,3 +190,30 @@ def test_parse_reply_tolerates_extra_braces_and_surrounding_text():
     assert parse_reply('Aquí va: {"abstain": true} Espero que sirva.') == {"abstain": True}
     assert parse_reply("```json\n{\"x\": 1}\n```") == {"x": 1}
     assert parse_reply("sin json") is None and parse_reply("{roto") is None and parse_reply("[1, 2]") is None
+
+
+def test_only_the_repair_attempt_turns_thinking_on(index, tmp_path, monkeypatch):
+    answers = iter([BAD, GOOD])
+    router = scripted_router(tmp_path, monkeypatch, lambda kind, m: next(answers) if kind == "answer" else SUPPORTED)
+    answer("¿Qué beca se concede?", index=index, router=router, trace_dir=tmp_path)
+    first, second = [b for b, (k, _) in zip(router.bodies, router.calls) if k == "answer"]
+    assert "chat_template_kwargs" not in first and first["max_tokens"] == 1024
+    assert second["chat_template_kwargs"] == {"enable_thinking": True} and second["max_tokens"] == 6000
+
+
+def test_failed_thinking_retry_abstains_instead_of_raising(index, tmp_path, monkeypatch):
+    monkeypatch.setenv("TEST_KEY", "k")
+
+    def handler(request):
+        body = json.loads(request.content)
+        if "chat_template_kwargs" in body:  # el reintento con razonamiento: la infraestructura falla
+            return httpx.Response(500)
+        system = body["messages"][0]["content"]
+        content = SUPPORTED if "revisor estricto" in system else BAD
+        return httpx.Response(200, json={"model": "m", "choices": [{"message": {"content": content}}], "usage": {}})
+
+    provider = {"p": Provider("p", "https://p.test/v1", "TEST_KEY", "TEST_MODEL", "m")}
+    router = LLMRouter(chains={"answer": ["p"], "eval": ["p"]}, providers=provider,
+                       client=httpx.Client(transport=httpx.MockTransport(handler)), trace_dir=tmp_path)
+    result = answer("¿Qué beca se concede?", index=index, router=router, trace_dir=tmp_path, escalate_k=0)
+    assert result.abstained
