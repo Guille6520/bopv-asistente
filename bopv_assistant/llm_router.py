@@ -120,19 +120,22 @@ class LLMRouter:
         self._cooldown_until: dict[tuple[str, str, int | None], float] = {}
 
     def complete(self, role: str, messages: list[dict], *, agent: str, run_id: str | None = None,
-                 max_tokens: int = 1024, temperature: float = 0.0) -> LLMResult:
+                 max_tokens: int = 1024, temperature: float = 0.0, extra: dict | None = None,
+                 timeout: float | None = None) -> LLMResult:
+        """extra: parámetros del cuerpo solo para esta llamada; pisan a los del modelo (NVIDIA_MODEL_PARAMS).
+        timeout: segundos máximos de esta llamada (si no se indica, el del cliente)."""
         run_id = run_id or trace.new_run_id()
         attempts: list[dict] = []
-        result, wait = self._pass(role, messages, agent, run_id, max_tokens, temperature, attempts)
+        result, wait = self._pass(role, messages, agent, run_id, max_tokens, temperature, attempts, extra, timeout)
         if result is None and wait is not None and wait <= MAX_WAIT_SECONDS:
             # Todo lo disponible está enfriándose (límites de velocidad): esperar un poco sale mejor que fallar al instante.
             time.sleep(wait + 0.2)
-            result, _ = self._pass(role, messages, agent, run_id, max_tokens, temperature, attempts)
+            result, _ = self._pass(role, messages, agent, run_id, max_tokens, temperature, attempts, extra, timeout)
         if result is None:
             raise AllProvidersFailed(role, attempts, cooling=wait is not None)
         return result
 
-    def _pass(self, role, messages, agent, run_id, max_tokens, temperature, attempts):
+    def _pass(self, role, messages, agent, run_id, max_tokens, temperature, attempts, extra=None, timeout=None):
         """Recorre la cadena una vez. Devuelve (resultado o None, segundos hasta que acabe el primer enfriamiento
         encontrado, o None si no se saltó nada por estar enfriándose)."""
         soonest: float | None = None
@@ -147,7 +150,7 @@ class LLMRouter:
                         continue
                     started = time.monotonic()
                     try:
-                        result = self._call(provider, model, key, messages, max_tokens, temperature)
+                        result = self._call(provider, model, key, messages, max_tokens, temperature, extra, timeout)
                     except _CallFailed as exc:
                         latency = int((time.monotonic() - started) * 1000)
                         attempts.append({"provider": name, "model": model, "error": exc.reason})
@@ -177,13 +180,14 @@ class LLMRouter:
         self._cooldown_until[(name, model, None if exc.scope == "model" else index)] = until
 
     def _call(self, provider: Provider, model: str, key: str, messages: list[dict], max_tokens: int,
-              temperature: float) -> LLMResult:
+              temperature: float, extra: dict | None = None, timeout: float | None = None) -> LLMResult:
         try:
             response = self.client.post(
                 f"{provider.base_url}/chat/completions",
                 headers={"Authorization": f"Bearer {key}"},
                 json={"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": temperature,
-                      **provider.params_for(model)},
+                      **provider.params_for(model), **(extra or {})},
+                **({"timeout": timeout} if timeout else {}),
             )
         except httpx.HTTPError as exc:
             raise _CallFailed(type(exc).__name__, "model") from exc

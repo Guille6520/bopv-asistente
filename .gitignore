@@ -9,3 +9,4 @@ data/eval/last_run.log
 data/eval/report.partial.md
 data/eval/results.partial.jsonl
 .fastembed_cache/
+data/eval/last_stress.log

@@ -15,6 +15,9 @@ ABSTAIN_TEXT = "No lo encuentro en las disposiciones del BOPV de las que dispong
 MIN_QUOTE_WORDS = 4
 TOP_K = 14  # con 6 la evidencia llegaba al modelo en el 78 % de las preguntas; con 14, en el 95 % (docs/rag-design.md)
 ESCALATE_K = 30  # si el modelo se abstiene con TOP_K fragmentos, se reintenta una vez con tantos
+THINKING = {"chat_template_kwargs": {"enable_thinking": True}}  # solo para el reintento: razonar cuesta tokens y tiempo
+THINKING_MAX_TOKENS = 6000  # el razonamiento consume parte del tope: sin margen la respuesta final saldría vacía
+THINKING_TIMEOUT = 120  # segundos: razonar tarda bastante más que contestar directamente
 MAX_REPAIRS = 1  # una vez que las citas no son literales, se le devuelve el error al modelo para que las corrija
 DATA_GLOB = "data/raw/*.es.jsonl"
 
@@ -25,6 +28,7 @@ Devuelve únicamente un objeto JSON con esta forma:
 Reglas:
 - Cada cita lleva el act_id del fragmento y un extracto copiado LITERALMENTE (carácter por carácter, sin resumir ni modificar) que respalde la respuesta; entre 4 y 40 palabras.
 - Si la pregunta compara o elige entre varios elementos («¿cuál es mayor?», «¿qué ámbito tiene más?»), incluye UNA cita por cada elemento comparado, con su cifra o dato, y razona solo con esas citas.
+- Si lo que distingue a una disposición de otra (el ámbito, el organismo, la modalidad…) está en su título, añade también una cita con un extracto literal de ese título.
 - Si los fragmentos no contienen la respuesta, devuelve {"abstain": true, "answer": "", "citations": []}.
 - No inventes datos, cifras, fechas ni nombres."""
 
@@ -173,7 +177,17 @@ def answer(question: str, *, run_id: str | None = None, index: HybridIndex | Non
         messages = [{"role": "system", "content": SYSTEM_PROMPT},
                     {"role": "user", "content": f"Fragmentos:\n\n{build_context(context_hits)}\n\nPregunta: {question}"}]
         for attempt in range(1 + MAX_REPAIRS):
-            reply = router.complete("answer", messages, agent="answerer", run_id=run_id, max_tokens=1024)
+            # El primer intento va sin razonamiento (rápido y barato). Si hay que reparar (cita mal copiada o rechazo del
+            # revisor), el modelo vuelve a intentarlo razonando: es donde se equivocan las comparaciones.
+            think = attempt > 0
+            try:
+                reply = router.complete("answer", messages, agent="answerer", run_id=run_id,
+                                        max_tokens=THINKING_MAX_TOKENS if think else 1024,
+                                        extra=THINKING if think else None, timeout=THINKING_TIMEOUT if think else None)
+            except AllProvidersFailed:
+                if think:
+                    return None  # el reintento con razonamiento no pudo ejecutarse: mejor abstenerse que dar error
+                raise
             data = parse_reply(reply.text)
             if not data:
                 problem = "Tu respuesta no era un objeto JSON válido. Devuelve únicamente el JSON indicado."
