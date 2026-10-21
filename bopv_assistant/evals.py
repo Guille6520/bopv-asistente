@@ -81,7 +81,7 @@ def normalize(text: str) -> str:
 
 
 def _collapse_thousands(text: str) -> str:
-    """Los miles con espacio, punto o espacio fino (2 500, 2.500) quedan como 2500."""
+    """Los miles separados por un espacio normal (2 500) quedan como 2500; el punto y los espacios raros ya los trata normalize."""
     return re.sub(r"(?<=\d) (?=\d{3}(?!\d))", "", text)
 
 

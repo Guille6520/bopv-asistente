@@ -33,7 +33,7 @@ def tokenize(text: str) -> list[str]:
     for t in re.findall(r"[a-z0-9]+", strip_accents(text.lower())):
         if t in _STOPWORDS:
             continue
-        if len(t) > 4 and t.endswith("es"):  # plural, aproximado
+        if len(t) > 4 and t.endswith("es"):  # quita la terminación -es de los plurales (aproximado); el elif de abajo quita solo la -s
             t = t[:-2]
         elif len(t) > 3 and t.endswith("s"):
             t = t[:-1]

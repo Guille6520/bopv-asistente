@@ -47,10 +47,11 @@ def main() -> int:
 
     if not args.skip_ingest:
         ingest_current_month(args.raw)
-    from .answer import answer  # import diferido: carga el índice y el modelo de embeddings
+    from .answer import answer  # import diferido: la ingesta no espera a importar el módulo de respuesta; el índice se construye en la primera llamada a answer()
 
+    questions = load_questions(args.questions)
     failures = 0
-    for question in load_questions(args.questions):
+    for question in questions:
         try:
             result = answer(question)
             estado = "abstención" if result.abstained else f"{len(result.citations)} citas"
@@ -58,7 +59,7 @@ def main() -> int:
         except Exception as exc:  # un fallo de proveedores no debe tumbar el resto del cron
             failures += 1
             print(f"FALLO {question[:70]}: {type(exc).__name__}: {exc}")
-    return 1 if failures and failures == args.questions else 0
+    return 1 if questions and failures == len(questions) else 0
 
 
 if __name__ == "__main__":

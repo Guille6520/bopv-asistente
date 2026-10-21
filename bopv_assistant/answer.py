@@ -90,7 +90,7 @@ def parse_reply(text: str) -> dict | None:
         data, _ = json.JSONDecoder().raw_decode(text[start:])
     except json.JSONDecodeError:
         return None
-    return data if isinstance(data, dict) else None
+    return data
 
 
 def rewrite_query(router: LLMRouter, question: str, run_id: str, trace_dir: Path | None = None) -> str:
