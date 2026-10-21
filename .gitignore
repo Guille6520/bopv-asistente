@@ -11,3 +11,5 @@ data/eval/results.partial.jsonl
 .fastembed_cache/
 data/eval/last_stress.log
 data/eval/last_attacks*.log
+data/eval/last_gen.log
+data/eval/*.partial.*

@@ -49,7 +49,7 @@ jobs:
         env:
           NVIDIA_API_KEYS: ${{ secrets.NVIDIA_API_KEYS }}
           NVIDIA_MODELS: nvidia/nemotron-3.5-super-vl-120b-a12b,nvidia/nemotron-3.5-lightning-30b-a3b,nvidia/nemotron-3-ultra-550b-a55b
-          NVIDIA_MODELS_EVAL: nvidia/nemotron-3-ultra-550b-a55b,nvidia/nemotron-3.5-lightning-30b-a3b
+          NVIDIA_MODELS_EVAL: nvidia/nemotron-3-ultra-550b-a55b,nvidia/nemotron-3.5-super-vl-120b-a12b
           # Sin razonamiento: en las capas gratuitas el razonamiento gasta el tope de tokens y deja respuestas vacías.
           NVIDIA_MODEL_PARAMS: '{"nvidia/nemotron-3.5-lightning-30b-a3b":{"chat_template_kwargs":{"enable_thinking":false}},"nvidia/nemotron-3-ultra-550b-a55b":{"chat_template_kwargs":{"enable_thinking":false}},"nvidia/nemotron-3.5-super-vl-120b-a12b":{"chat_template_kwargs":{"enable_thinking":false}}}'
         run: python -m bopv_assistant.daily --questions 5

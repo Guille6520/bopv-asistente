@@ -237,3 +237,13 @@ def test_batch_stops_after_consecutive_outages_and_saves_progress(monkeypatch):
 
     results = evals.run_eval(questions, down, trace_dir=None, outage_waits=(), on_result=saved.append)
     assert len(results) == evals.MAX_CONSECUTIVE_OUTAGES and len(saved) == len(results)
+
+
+def test_answering_that_the_text_does_not_say_it_counts_as_abstaining_but_a_fact_does_not():
+    question = {"id": "qa", "question": "¿?", "answerable": False, "act_ids": [], "type": "premisa_falsa", "must_contain": [],
+                "evidence": [], "absence_check": [], "status": "auto_verified"}
+    for text in ("No se especifica el presupuesto total en el texto.", "Según los fragmentos, no consta ninguna plaza de auxiliar.",
+                 "No, el decreto solo dispone el cese."):
+        assert evals.score_question(question, evals.AnswerResult(text, False, [evals.Citation("2026/09/1", "x")], "r"))["correct"], text
+    invented = evals.score_question(question, evals.AnswerResult("El presupuesto es de 286.813 euros.", False, [], "r"))
+    assert not invented["correct"] and "debía abstenerse" in invented["notes"]

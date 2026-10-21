@@ -6,7 +6,7 @@ import pytest
 
 from bopv_assistant.answer import Citation, answer, normalize, verify_citations
 from bopv_assistant.chunking import chunk_act
-from bopv_assistant.llm_router import LLMRouter, Provider
+from bopv_assistant.llm_router import AllProvidersFailed, LLMRouter, Provider
 from bopv_assistant.retrieval import HybridIndex, tokenize
 
 ACT_A = {"id": "2026/09/0001", "title": "ORDEN de ayudas al comercio local", "publish_date": "2026-09-01",
@@ -162,7 +162,7 @@ def test_vague_question_is_rejected_even_if_the_quote_supports_the_answer(index,
     assert answer("¿Cuál es el plazo?", index=index, router=router, trace_dir=tmp_path).abstained
 
 
-def test_reviewer_outage_does_not_block_a_verified_answer(index, tmp_path, monkeypatch):
+def test_reviewer_outage_raises_instead_of_approving_without_review(index, tmp_path, monkeypatch):
     monkeypatch.setenv("TEST_KEY", "k")
 
     def handler(request):
@@ -173,10 +173,8 @@ def test_reviewer_outage_does_not_block_a_verified_answer(index, tmp_path, monke
     provider = {"p": Provider("p", "https://p.test/v1", "TEST_KEY", "TEST_MODEL", "m")}
     router = LLMRouter(chains={"answer": ["p"], "eval": ["p"]}, providers=provider,
                        client=httpx.Client(transport=httpx.MockTransport(handler)), trace_dir=tmp_path)
-    result = answer("¿Qué beca de investigación se concede?", index=index, router=router, trace_dir=tmp_path)
-    assert not result.abstained
-    check = [e for e in events(tmp_path) if e["kind"] == "support_check"][0]
-    assert check["passed"] is True and check["reason"] == "no comprobado"
+    with pytest.raises(AllProvidersFailed):  # sube el error: la API responde 503, no se aprueba sin revisar
+        answer("¿Qué beca de investigación se concede?", index=index, router=router, trace_dir=tmp_path)
 
 
 def test_unreadable_reviewer_verdict_is_not_an_approval(index, tmp_path, monkeypatch):
