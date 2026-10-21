@@ -119,7 +119,7 @@ GOOD = json.dumps({"abstain": False, "answer": "Cincuenta mil euros.",
 BAD = json.dumps({"abstain": False, "answer": "Cincuenta mil euros.",
                   "citations": [{"act_id": ACT_B["id"], "quote": "se concede una beca de cincuenta mil euros a la universidad"}]})
 ABSTAIN = json.dumps({"abstain": True, "answer": "", "citations": []})
-SUPPORTED = json.dumps({"supported": True, "reason": "ok"})
+SUPPORTED = json.dumps({"concrete": True, "answers_question": True, "quote_supports": True, "reason": "ok"})
 
 
 def test_answer_repairs_a_misquoted_citation_once(index, tmp_path, monkeypatch):
@@ -147,7 +147,7 @@ def test_answer_escalates_to_wider_context_only_after_abstaining(index, tmp_path
 
 
 def test_reviewer_rejection_leads_to_repair_then_abstention(index, tmp_path, monkeypatch):
-    verdict = json.dumps({"supported": False, "reason": "la pregunta es demasiado vaga"})
+    verdict = json.dumps({"concrete": False, "answers_question": True, "quote_supports": True, "reason": "la pregunta es demasiado vaga"})
     router = scripted_router(tmp_path, monkeypatch, lambda kind, m: verdict if kind == "support" else GOOD if kind == "answer" else "consulta")
     result = answer("¿Cuál es el plazo?", index=index, router=router, trace_dir=tmp_path)
     assert result.abstained and result.citations == []

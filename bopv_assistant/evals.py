@@ -26,7 +26,7 @@ REPORT_PATH = EVAL_DIR / "report.md"
 RESULTS_PATH = EVAL_DIR / "results.jsonl"
 EXCLUDED_STATUS = {"rejected"}
 
-ABSENCE_RE = re.compile(r"^no[, ]|\bno (se )?(especifica|consta|menciona|indica|establece|dispone|aparece|incluye|contempla|recoge|detalla|fija)\b")
+ABSENCE_RE = re.compile(r"\bno (se )?(especifica|consta|menciona|indica|establece|dispone|aparece|incluye|contempla|recoge|detalla|fija)\b")
 
 JUDGE_SYSTEM = (
     "Eres un corrector estricto de un asistente que responde sobre el Boletín Oficial del País Vasco. "
@@ -208,7 +208,7 @@ def run_eval(questions: list[dict], answer_fn: Callable, router=None, trace_dir:
             break
         run_id = trace.new_run_id()
         score = None
-        for attempt, wait in enumerate((0,) + tuple(outage_waits)):
+        for wait in (0,) + tuple(outage_waits):
             if wait:
                 time.sleep(wait)  # una caída o un límite de velocidad del proveedor no es un fallo del asistente: se espera
             try:
