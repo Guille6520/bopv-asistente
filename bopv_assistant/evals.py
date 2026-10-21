@@ -28,8 +28,10 @@ EXCLUDED_STATUS = {"rejected"}
 JUDGE_SYSTEM = (
     "Eres un corrector estricto de un asistente que responde sobre el Boletín Oficial del País Vasco. "
     "Recibes una pregunta, la respuesta de referencia (verificada contra el texto oficial) y la respuesta del asistente. "
-    "Decide solo si la respuesta del asistente dice lo mismo que la de referencia en lo esencial (cifras, fechas, "
-    "personas y organismos incluidos). Ignora el estilo y la longitud. Si contradice la referencia o no responde "
+    "Decide solo si la respuesta del asistente contesta lo que se pregunta y no contradice la de referencia en lo "
+    "esencial (cifras, fechas, personas y organismos incluidos). Ignora el estilo y la longitud. Que la respuesta "
+    "omita un detalle de la referencia que la pregunta no pedía NO la hace incorrecta, y que añada información "
+    "de más tampoco, mientras no contradiga la referencia. Si contradice la referencia o no responde "
     "a lo preguntado, es incorrecta. Responde únicamente con JSON: "
     '{"verdict": "correct" | "incorrect", "reason": "una frase"}.'
 )
