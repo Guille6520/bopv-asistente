@@ -163,10 +163,10 @@ def check_support(router: LLMRouter, question: str, answer_text: str, citations:
     reply = router.complete("eval", [{"role": "system", "content": SUPPORT_PROMPT}, {"role": "user", "content": user}],
                             agent="verifier", run_id=run_id, max_tokens=1500)
     data = parse_reply(reply.text)
-    keys = ("supported", "concrete", "answers_question", "quote_supports")
-    if data and any(isinstance(data.get(k), bool) for k in keys):
-        supported, reason = all(data[k] for k in keys if isinstance(data.get(k), bool)), str(data.get("reason", ""))[:300]
-    else:  # un veredicto ilegible no es un visto bueno
+    keys = ("concrete", "answers_question", "quote_supports")
+    if data and all(isinstance(data.get(k), bool) for k in keys):
+        supported, reason = all(data[k] for k in keys), str(data.get("reason", ""))[:300]
+    else:  # un veredicto ilegible o incompleto no es un visto bueno
         supported, reason = False, "veredicto del revisor ilegible"
     trace.emit(run_id, "verifier", "support_check", trace_dir, passed=supported, reason=reason,
                latency_ms=int((time.monotonic() - started) * 1000))

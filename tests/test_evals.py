@@ -243,7 +243,9 @@ def test_answering_that_the_text_does_not_say_it_counts_as_abstaining_but_a_fact
     question = {"id": "qa", "question": "¿?", "answerable": False, "act_ids": [], "type": "premisa_falsa", "must_contain": [],
                 "evidence": [], "absence_check": [], "status": "auto_verified"}
     for text in ("No se especifica el presupuesto total en el texto.", "Según los fragmentos, no consta ninguna plaza de auxiliar.",
-                 "No, el decreto solo dispone el cese."):
+                 "El decreto no menciona quién sustituye al director."):
         assert evals.score_question(question, evals.AnswerResult(text, False, [evals.Citation("2026/09/1", "x")], "r"))["correct"], text
     invented = evals.score_question(question, evals.AnswerResult("El presupuesto es de 286.813 euros.", False, [], "r"))
     assert not invented["correct"] and "debía abstenerse" in invented["notes"]
+    no_comma = evals.score_question(question, evals.AnswerResult("No, el plazo es de 10 días.", False, [], "r"))
+    assert not no_comma["correct"]  # empezar por «No,» no basta: da un dato concreto
