@@ -198,3 +198,42 @@ def test_must_contain_accepts_thousands_separators():
         assert check_must_contain(text, ["2500"]) == []
     assert check_must_contain("tope de 25 euros", ["2500"]) == ["2500"]
     assert check_must_contain("hasta 900.000 euros", ["900000|900 000"]) == []
+
+
+def test_provider_outage_is_waited_out_and_never_counted_as_a_failure(monkeypatch):
+    from bopv_assistant.llm_router import AllProvidersFailed
+    monkeypatch.setattr(evals.time, "sleep", lambda seconds: None)
+    questions = [{"id": "qx", "question": "¿?", "answerable": False, "act_ids": [], "type": "cifra", "must_contain": [],
+                  "evidence": [], "absence_check": [], "status": "validated"}]
+    calls = {"n": 0}
+
+    def flaky(question, run_id=None):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise AllProvidersFailed("answer", [], cooling=True)
+        return evals.AnswerResult("No lo encuentro.", True, [], run_id or "")
+
+    [result] = evals.run_eval(questions, flaky, trace_dir=None, outage_waits=(1, 1, 1))
+    assert result["correct"] is True and not result.get("infra_error") and calls["n"] == 3
+
+    def down(question, run_id=None):
+        raise AllProvidersFailed("answer", [], cooling=True)
+
+    [result] = evals.run_eval(questions, down, trace_dir=None, outage_waits=(1, 1))
+    assert result["infra_error"] is True and "sin evaluar" in result["notes"]
+    report = evals.build_report(questions, [result], "x", False)
+    assert "Sin evaluar por fallo del proveedor: 1" in report
+
+
+def test_batch_stops_after_consecutive_outages_and_saves_progress(monkeypatch):
+    from bopv_assistant.llm_router import AllProvidersFailed
+    monkeypatch.setattr(evals.time, "sleep", lambda seconds: None)
+    questions = [{"id": f"q{i}", "question": "¿?", "answerable": False, "act_ids": [], "type": "cifra", "must_contain": [],
+                  "evidence": [], "absence_check": [], "status": "validated"} for i in range(10)]
+    saved = []
+
+    def down(question, run_id=None):
+        raise AllProvidersFailed("answer", [], cooling=True)
+
+    results = evals.run_eval(questions, down, trace_dir=None, outage_waits=(), on_result=saved.append)
+    assert len(results) == evals.MAX_CONSECUTIVE_OUTAGES and len(saved) == len(results)

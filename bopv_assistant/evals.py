@@ -10,6 +10,7 @@ automáticas. Cada resultado se emite como evento eval_result y el informe queda
 import argparse
 import json
 import re
+import time
 import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -182,23 +183,52 @@ def score_question(question: dict, result, router=None, run_id: str | None = Non
             "abstained": result.abstained, "judge": judge_verdict, "notes": "; ".join(notes)}
 
 
-def run_eval(questions: list[dict], answer_fn: Callable, router=None, trace_dir: Path | None = None) -> list[dict]:
-    results = []
+OUTAGE_WAITS = (60, 120, 240, 300)  # segundos de espera entre reintentos cuando el proveedor no responde
+
+
+MAX_CONSECUTIVE_OUTAGES = 3  # si el proveedor sigue caído en tantas preguntas seguidas, se detiene la batería
+
+
+def run_eval(questions: list[dict], answer_fn: Callable, router=None, trace_dir: Path | None = None,
+             outage_waits: tuple[int, ...] = OUTAGE_WAITS, on_result: Callable | None = None) -> list[dict]:
+    """on_result(score) se llama tras cada pregunta (sirve para guardar el avance). Devuelve solo las preguntas que
+    llegó a intentar: si el proveedor se cae varias seguidas, se detiene y las restantes quedan sin intentar."""
+    from .llm_router import AllProvidersFailed
+
+    results, outages_in_a_row = [], 0
     for question in questions:
+        if outages_in_a_row >= MAX_CONSECUTIVE_OUTAGES:
+            break
         run_id = trace.new_run_id()
-        try:
-            result = answer_fn(question["question"], run_id=run_id)
-            score = score_question(question, result, router, run_id)
-            score["answer"] = result.text
-            score["cited"] = [c.act_id for c in result.citations]
-        except Exception as exc:  # una pregunta que falla cuenta como fallo, no rompe la batería
+        score = None
+        for attempt, wait in enumerate((0,) + tuple(outage_waits)):
+            if wait:
+                time.sleep(wait)  # una caída o un límite de velocidad del proveedor no es un fallo del asistente: se espera
+            try:
+                result = answer_fn(question["question"], run_id=run_id)
+                score = score_question(question, result, router, run_id)
+                score["answer"] = result.text
+                score["cited"] = [c.act_id for c in result.citations]
+                break
+            except AllProvidersFailed as exc:
+                outage = exc
+            except Exception as exc:  # una pregunta que falla cuenta como fallo, no rompe la batería
+                score = {"question_id": question["id"], "correct": False, "citation_ok": False, "abstained": False,
+                         "judge": None, "notes": f"error al responder: {type(exc).__name__}: {exc}",
+                         "answer": "", "cited": []}
+                break
+        if score is None:  # el proveedor no respondió en todos los intentos: se anota y NO cuenta en las métricas
             score = {"question_id": question["id"], "correct": False, "citation_ok": False, "abstained": False,
-                     "judge": None, "notes": f"error al responder: {type(exc).__name__}: {exc}",
-                     "answer": "", "cited": []}
-        trace.emit(run_id, "evaluator", "eval_result", trace_dir, question_id=score["question_id"],
-                   correct=score["correct"], citation_ok=score["citation_ok"], abstained=score["abstained"],
-                   notes=score["notes"])
+                     "judge": None, "infra_error": True, "answer": "", "cited": [],
+                     "notes": f"sin evaluar: el proveedor no respondió ({str(outage)[:160]})"}
+        else:
+            trace.emit(run_id, "evaluator", "eval_result", trace_dir, question_id=score["question_id"],
+                       correct=score["correct"], citation_ok=score["citation_ok"], abstained=score["abstained"],
+                       notes=score["notes"])
+        outages_in_a_row = outages_in_a_row + 1 if score.get("infra_error") else 0
         results.append(score)
+        if on_result:
+            on_result(score)
     return results
 
 
@@ -207,6 +237,9 @@ def _rate(numerator: int, denominator: int) -> str:
 
 
 def build_report(questions: list[dict], results: list[dict], answer_label: str, judge_used: bool) -> str:
+    skipped = [r["question_id"] for r in results if r.get("infra_error")]
+    results = [r for r in results if not r.get("infra_error")]  # lo que no se pudo evaluar no cuenta ni a favor ni en contra
+    questions = [q for q in questions if q["id"] not in skipped] if skipped else questions
     by_id = {q["id"]: q for q in questions}
     answerable = [r for r in results if by_id[r["question_id"]]["answerable"]]
     unanswerable = [r for r in results if not by_id[r["question_id"]]["answerable"]]
@@ -232,6 +265,7 @@ def build_report(questions: list[dict], results: list[dict], answer_label: str, 
            "Las demás siguen en `pending_human_review`: las redactó una IA y los números de este informe no son "
            "definitivos hasta que una persona las revise (ver REVIEW.md)."),
         f"- Juez LLM: {'activo, respuestas juzgadas: ' + str(judged) if judge_used else 'desactivado: la corrección se decide solo con las comprobaciones automáticas'}.",
+        *([f"- **Sin evaluar por fallo del proveedor: {len(skipped)} preguntas** ({', '.join(skipped[:12])}{'…' if len(skipped) > 12 else ''}); no cuentan en las métricas. Repite la batería cuando el proveedor se recupere."] if skipped else []),
         "",
         "## Resultados",
         "",
@@ -275,6 +309,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--only", help="evalúa solo estos ids separados por comas (p. ej. q06,q11); no pisa el informe completo")
     parser.add_argument("--questions", type=Path, default=QUESTIONS_PATH)
     parser.add_argument("--report", type=Path, default=REPORT_PATH)
+    parser.add_argument("--resume", action="store_true", help="continúa una batería interrumpida: salta las preguntas ya evaluadas en el archivo de resultados")
     args = parser.parse_args(argv)
 
     questions = load_questions(args.questions)
@@ -298,11 +333,21 @@ def main(argv: list[str] | None = None) -> int:
     if not args.no_judge:
         from .llm_router import LLMRouter
         router = LLMRouter()
-    results = run_eval(questions, answer_fn, router)
+    done: dict[str, dict] = {}
+    if args.resume and results_path.exists():
+        done = {r["question_id"]: r for r in map(json.loads, results_path.read_text(encoding="utf-8").splitlines()) if not r.get("infra_error")}
+
+    def save(score: dict) -> None:  # tras cada pregunta, para no perder lo hecho si algo interrumpe la batería
+        done[score["question_id"]] = score
+        results_path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in done.values()), encoding="utf-8")
+
+    run_eval([q for q in questions if q["id"] not in done], answer_fn, router, on_result=save)
+    results = [done.get(q["id"]) or {"question_id": q["id"], "correct": False, "citation_ok": False, "abstained": False, "judge": None,
+                                     "infra_error": True, "answer": "", "cited": [], "notes": "sin evaluar: el proveedor no respondió"} for q in questions]
     report_path.write_text(build_report(questions, results, label, router is not None), encoding="utf-8")
-    results_path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in results), encoding="utf-8")
-    correct = sum(r["correct"] for r in results)
-    print(f"{correct}/{len(results)} correctas con {label}. Informe en {report_path}")
+    evaluated = [r for r in results if not r.get("infra_error")]
+    correct = sum(r["correct"] for r in evaluated)
+    print(f"{correct}/{len(evaluated)} correctas con {label} ({len(results) - len(evaluated)} sin evaluar por el proveedor). Informe en {report_path}")
     return 0
 
 
