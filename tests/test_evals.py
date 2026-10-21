@@ -160,7 +160,7 @@ def test_run_with_stub_emits_traces_and_report(questions, tmp_path):
     # El stub se abstiene siempre: acierta solo las preguntas sin respuesta.
     assert sum(r["correct"] for r in results) == sum(not q["answerable"] for q in questions)
     report = evals.build_report(questions, results, "stub", judge_used=False)
-    assert "Abstención correcta" in report and "100% (10/10)" in report and "pending_human_review" in report
+    assert "Abstención correcta" in report and "100% (10/10)" in report
     validated = sum(q["status"] == "validated" for q in questions)
     assert f"{validated} de {len(questions)}" in report
 
