@@ -39,11 +39,6 @@ class Provider:
         return [key.strip() for key in raw.split(",") if key.strip()]
 
     @property
-    def api_key(self) -> str | None:
-        keys = self.api_keys
-        return keys[0] if keys else None
-
-    @property
     def model(self) -> str:
         return os.environ.get(self.model_env) or self.default_model
 
@@ -73,18 +68,16 @@ class Provider:
         return extra if isinstance(extra, dict) else {}
 
 
-# Los modelos por defecto pueden haberse retirado (gpt-oss-120b ya no está en NVIDIA desde octubre de 2026):
-# se sobrescriben con *_MODELS en .env sin tocar el código.
+# Para añadir otro proveedor compatible con OpenAI basta una línea aquí y su nombre en CHAINS; sus claves y modelos
+# se leen de <CLAVE>S y <MODELO>S en .env. El modelo por defecto puede retirarse (ya ha pasado con varios modelos gratuitos
+# de NVIDIA): se sobrescribe con NVIDIA_MODELS en .env sin tocar el código.
 PROVIDERS = {
-    "groq": Provider("groq", "https://api.groq.com/openai/v1", "GROQ_API_KEY", "GROQ_MODEL", "openai/gpt-oss-120b"),
-    "nvidia": Provider("nvidia", "https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY", "NVIDIA_MODEL", "openai/gpt-oss-20b"),
-    "gemini": Provider("gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "GEMINI_API_KEY", "GEMINI_MODEL", "gemini-2.5-flash"),
-    "cerebras": Provider("cerebras", "https://api.cerebras.ai/v1", "CEREBRAS_API_KEY", "CEREBRAS_MODEL", "gpt-oss-120b"),
+    "nvidia": Provider("nvidia", "https://integrate.api.nvidia.com/v1", "NVIDIA_API_KEY", "NVIDIA_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b"),
 }
 
 CHAINS = {
-    "answer": ["groq", "nvidia", "gemini"],
-    "eval": ["cerebras", "groq", "gemini", "nvidia"],
+    "answer": ["nvidia"],
+    "eval": ["nvidia"],
 }
 
 

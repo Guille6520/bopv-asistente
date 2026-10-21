@@ -1,17 +1,13 @@
 // Carga de ejecuciones y métricas. Los consumidores ignoran campos desconocidos (contrato §1).
 export const AGENTS = ['ingestor', 'retriever', 'answerer', 'verifier', 'evaluator'];
-const ALIAS = { reranker: 'retriever', rewriter: 'retriever' };
+const ALIAS = { rewriter: 'retriever' };
 export const agentOf = (ev) => {
   const a = ALIAS[ev.agent] ?? ev.agent;
   return AGENTS.includes(a) ? a : null;
 };
 
-// Precios de lista orientativos en USD por millón de tokens (entrada/salida).
-// Los planes gratuitos cuestan 0 en la práctica: esto es lo que costaría de pago.
+// Precio en USD por millón de tokens (entrada/salida); un modelo que no esté aquí no muestra coste.
 const PRICES = {
-  'openai/gpt-oss-120b': [0.15, 0.6],
-  'gpt-oss-120b': [0.15, 0.6],
-  'gemini-2.5-flash': [0.3, 2.5],
   // Modelos alojados gratis en build.nvidia.com (servicio de prueba): coste real 0.
   'openai/gpt-oss-20b': [0, 0],
   'nvidia/nemotron-3-super-120b-a12b': [0, 0],

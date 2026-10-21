@@ -138,7 +138,7 @@ function renderMetrics() {
       <div><dt>Reformulaciones</dt><dd>${nf.format(m.rewrites)}</dd></div>
     </dl>
     <table><caption class="sr">Llamadas por proveedor</caption><thead><tr><th>Proveedor</th><th>Llamadas</th><th>Errores</th><th>Fallbacks</th></tr></thead><tbody>${prov}</tbody></table>
-    <p class="muted">${m.runs} ejecuciones · ${m.calls} llamadas al modelo. Latencia sobre llamadas no fallidas. Coste: precio de lista orientativo (los planes gratuitos cuestan $0).</p>`;
+    <p class="muted">${m.runs} ejecuciones · ${m.calls} llamadas al modelo. Latencia sobre llamadas no fallidas. Coste estimado según la tabla de precios (los modelos gratuitos cuestan $0).</p>`;
 }
 
 function renderDetail() {

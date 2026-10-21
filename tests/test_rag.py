@@ -181,3 +181,11 @@ def test_answer_without_hits_skips_the_model(tmp_path):
     bm25_only = HybridIndex(chunk_acts(ACTS), ACTS, None)
     result = answer("zzzz qqqq", index=bm25_only, router=object(), trace_dir=tmp_path)
     assert result.abstained
+
+
+def test_parse_reply_tolerates_extra_braces_and_surrounding_text():
+    from bopv_assistant.answer import parse_reply
+    assert parse_reply('{"abstain": false, "citations": [{"a": 1}]}}') == {"abstain": False, "citations": [{"a": 1}]}
+    assert parse_reply('Aquí va: {"abstain": true} Espero que sirva.') == {"abstain": True}
+    assert parse_reply("```json\n{\"x\": 1}\n```") == {"x": 1}
+    assert parse_reply("sin json") is None and parse_reply("{roto") is None and parse_reply("[1, 2]") is None

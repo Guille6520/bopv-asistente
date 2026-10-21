@@ -10,7 +10,7 @@ Un evento JSON por línea. Los escribe `bopv_assistant.trace.emit`. Campos comun
 |---|---|---|
 | `run_id` | string | Agrupa todos los eventos de una misma pregunta o ejecución |
 | `ts` | string ISO 8601 UTC | Momento del evento |
-| `agent` | string | Quién actúa: `retriever`, `reranker`, `rewriter`, `answerer`, `verifier`, `ingestor`, `evaluator`… |
+| `agent` | string | Quién actúa: `retriever`, `rewriter`, `answerer`, `verifier`, `ingestor`, `evaluator`… |
 | `kind` | string | `llm_call`, `ingest`, `retrieval`, `rewrite`, `verification`, `support_check`, `answer`, `eval_result` |
 
 Campos por tipo de evento:
@@ -33,6 +33,8 @@ Módulo `bopv_assistant.answer`, función:
 ```python
 def answer(question: str, *, run_id: str | None = None) -> AnswerResult
 ```
+
+(Acepta además `index`, `router`, `trace_dir`, `top_k` y `escalate_k`, pensados para las pruebas.)
 
 `AnswerResult` es un dataclass con:
 

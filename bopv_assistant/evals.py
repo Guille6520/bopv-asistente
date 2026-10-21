@@ -110,15 +110,13 @@ def check_citation(question: dict, result) -> bool:
 
 
 def parse_verdict(text: str) -> tuple[bool | None, str]:
-    match = re.search(r"\{.*\}", text, re.S)
-    if match:
-        try:
-            data = json.loads(match.group(0))
-            verdict = str(data.get("verdict", "")).strip().lower()
-            if verdict in ("correct", "incorrect"):
-                return verdict == "correct", str(data.get("reason", ""))
-        except json.JSONDecodeError:
-            pass
+    from .answer import parse_reply  # mismo lector tolerante de JSON que usa el asistente
+
+    data = parse_reply(text)
+    if data:
+        verdict = str(data.get("verdict", "")).strip().lower()
+        if verdict in ("correct", "incorrect"):
+            return verdict == "correct", str(data.get("reason", ""))
     return None, "veredicto del juez no interpretable"
 
 

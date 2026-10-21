@@ -41,7 +41,7 @@ Trocear más pequeño (450 o 700 caracteres) no mejora la recuperación a igual 
 | k=14 + reintento de reparación | 88 % (44/50) | 8 % (3/40) | 100 % | 100 % |
 | + escalada a k=30 si el modelo se abstiene, + arreglo del comprobador de cifras | **94 % (47/50)** | 0 % (0/40) | 100 % | 100 % |
 
-### La noche del 19 al 20 de octubre: qué se rompió y qué se cambió
+### Robustez y revisor (19-20 de octubre): qué se rompió y qué se cambió
 
 Una batería de robustez aparte (`data/eval/stress.jsonl`: preguntas coloquiales, en inglés, fuera de tema, con inyección de instrucciones y sin contexto) dio **58 %** y destapó tres problemas que las 50 preguntas no veían:
 

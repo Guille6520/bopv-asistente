@@ -19,9 +19,9 @@ MAX_REPAIRS = 1  # una vez que las citas no son literales, se le devuelve el err
 DATA_GLOB = "data/raw/*.es.jsonl"
 
 SYSTEM_PROMPT = """Eres un asistente que responde preguntas sobre el Boletín Oficial del País Vasco (BOPV).
-Responde SIEMPRE en castellano y SOLO con la información de los fragmentos que se te dan. No uses conocimiento externo.
+Responde SIEMPRE en castellano, aunque la pregunta esté en otro idioma, y SOLO con la información de los fragmentos que se te dan. No uses conocimiento externo.
 Devuelve únicamente un objeto JSON con esta forma:
-{"abstain": false, "answer": "respuesta breve y precisa", "citations": [{"act_id": "2026/09/1234", "quote": "texto copiado literalmente del fragmento"}]}
+{"abstain": false, "answer": "frase completa y precisa, con la unidad o el nombre (p. ej. «10 días hábiles», nunca solo «10»)", "citations": [{"act_id": "2026/09/1234", "quote": "texto copiado literalmente del fragmento"}]}
 Reglas:
 - Cada cita lleva el act_id del fragmento y un extracto copiado LITERALMENTE (carácter por carácter, sin resumir ni modificar) que respalde la respuesta; entre 4 y 40 palabras.
 - Si la pregunta compara o elige entre varios elementos («¿cuál es mayor?», «¿qué ámbito tiene más?»), incluye UNA cita por cada elemento comparado, con su cifra o dato, y razona solo con esas citas.
@@ -77,11 +77,13 @@ def build_context(hits) -> str:
 
 
 def parse_reply(text: str) -> dict | None:
-    match = re.search(r"\{.*\}", text, re.DOTALL)
-    if not match:
+    """Primer objeto JSON del texto. Es tolerante: ignora lo que haya antes y lo que sobre después (algunos modelos
+    cierran el JSON con una llave de más o añaden comentarios), en lugar de descartar una respuesta correcta."""
+    start = text.find("{")
+    if start < 0:
         return None
     try:
-        data = json.loads(match.group(0))
+        data, _ = json.JSONDecoder().raw_decode(text[start:])
     except json.JSONDecodeError:
         return None
     return data if isinstance(data, dict) else None

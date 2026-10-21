@@ -47,7 +47,7 @@ Variables de entorno de la API:
 | `ALLOWED_ORIGINS` | localhost | Orígenes CORS permitidos: pon la URL de tu web |
 | `API_DB_PATH` | `data/api.sqlite` | Contadores y caché |
 
-La API necesita el índice (`data/index/`) y los datos (`data/raw/`): en el primer arranque ejecuta `python -m bopv_assistant.ingest` y una pregunta de prueba con `python -m bopv_assistant.ask` para que se construya. Los alojamientos gratuitos suelen borrar el disco al reiniciar: conviene reconstruirlo en el arranque.
+La API necesita los datos (`data/raw/`) y el índice (`data/index/`, se construye en la primera pregunta). El `Dockerfile` ya descarga el mes actual al arrancar y sirve la API; sin Docker, ejecuta antes `python -m bopv_assistant.ingest --year AAAA --month M`. Los alojamientos gratuitos suelen borrar el disco al reiniciar, por eso el arranque lo reconstruye.
 
 ## Antes de publicar
 
