@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 
 from . import trace
-from .ingest import LANGS, MADRID, fetch_month
+from .ingest import LANG, MADRID, fetch_month
 
 DEMO_QUESTIONS = Path(__file__).with_name("demo_questions.txt")
 
@@ -22,16 +22,15 @@ def ingest_current_month(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     run_id = trace.new_run_id()
     with httpx.Client(timeout=60, follow_redirects=True) as client:
-        for lang in ("es",):  # solo castellano: el euskera queda fuera del proyecto
-            started = time.monotonic()
-            records = fetch_month(client, now.year, now.month, lang)
-            path = out / f"{now.year}-{now.month:02d}.{lang}.jsonl"
-            with path.open("w", encoding="utf-8") as f:
-                for record in records:
-                    f.write(json.dumps(record, ensure_ascii=False) + "\n")
-            trace.emit(run_id, "ingestor", "ingest", lang=lang, period=f"{now.year}-{now.month:02d}",
-                       acts=len(records), latency_ms=int((time.monotonic() - started) * 1000))
-            print(f"{path}: {len(records)} disposiciones")
+        started = time.monotonic()
+        records = fetch_month(client, now.year, now.month)
+        path = out / f"{now.year}-{now.month:02d}.{LANG}.jsonl"
+        with path.open("w", encoding="utf-8") as f:
+            for record in records:
+                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+        trace.emit(run_id, "ingestor", "ingest", lang=LANG, period=f"{now.year}-{now.month:02d}",
+                   acts=len(records), latency_ms=int((time.monotonic() - started) * 1000))
+        print(f"{path}: {len(records)} disposiciones")
 
 
 def load_questions(limit: int) -> list[str]:

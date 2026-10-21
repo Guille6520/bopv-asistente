@@ -1,6 +1,6 @@
 # Cómo revisar las preguntas de evaluación
 
-Las 50 preguntas de `questions.jsonl` las redactó una IA a partir del corpus de septiembre de 2026 (`data/raw/2026-09.es.jsonl`). **Ninguna está validada**: todas tienen `status: "pending_human_review"`. Mientras no las revises tú, las cifras del informe son provisionales y no deberían enseñarse como resultado del proyecto.
+Las 50 preguntas de `questions.jsonl` las redactó una IA a partir del corpus de septiembre de 2026 (`data/raw/2026-09.es.jsonl`). Las que siguen en `status: "pending_human_review"` no están validadas: mientras haya alguna sin revisar, las cifras del informe son provisionales y no deberían enseñarse como resultado del proyecto.
 
 Esta revisión es la parte que da valor a la evaluación. Si las preguntas o las respuestas de referencia tienen errores, el informe mide el error de la IA que las escribió y no la calidad del asistente.
 
@@ -45,13 +45,13 @@ Cada pregunta ocupa una línea del JSONL, así que cuida que cada línea siga si
 
 ## Qué hacer con los resultados
 
-1. Ejecuta `.venv\Scripts\python -m bopv_assistant.evals` (usa `--no-judge` para no gastar cuota del juez y `--stub` mientras no tengas el asistente listo).
+1. Ejecuta `.venv\Scripts\python -m bopv_assistant.evals` (usa `--no-judge` para no gastar cuota del juez).
 2. Abre `data/eval/report.md`. Arriba indica cuántas preguntas están validadas. Hasta que sean todas, no trates esas cifras como definitivas.
 3. Para cada fallo, mira antes si falla el asistente o la pregunta. Si el fallo es de la pregunta, corrígela y márcala de nuevo. No ajustes el asistente para pasar una pregunta mal planteada.
 4. Cuando enseñes el resultado, di cuántas preguntas revisaste a mano y que el juez LLM solo valora el significado de las respuestas que ya han superado las comprobaciones automáticas.
 
 ## Qué no cubre esta batería
 
-- Solo hay disposiciones de septiembre de 2026 y en castellano. El euskera queda fuera del proyecto a propósito.
+- Solo hay disposiciones de septiembre de 2026 y en castellano.
 - Las preguntas salen del texto de las disposiciones. No incluyen las ambiguas ni las mal formuladas que hará un usuario real.
 - Con 50 preguntas, cada una pesa un 2 %. Presenta las tasas como «x de 50» y no como porcentajes con decimales.

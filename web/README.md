@@ -21,11 +21,11 @@ node scripts/build-runs.mjs --max 100 --out public/data/runs.json
 ```
 Agrupa por `run_id`, ordena por `ts`, ignora líneas inválidas y conserva las últimas `--max` ejecuciones. `runs.json` está en `.gitignore`; hazlo en el cron/CI antes de `npm run build`.
 
-Notas de interpretación: `reranker` se pinta en la máquina del `retriever`; eventos de agentes desconocidos se ignoran en la escena. `status: fallback` = esa llamada la sirvió el proveedor de reserva. El ingestor del sample usa `kind: retrieval` solo para la demo (el contrato aún no define su evento).
+Notas de interpretación: `rewriter` se pinta en la máquina del `retriever`; eventos de agentes desconocidos se ignoran en la escena. `status: fallback` = esa llamada la sirvió el proveedor de reserva.
 
 ## Modos
 - **Juego**: la escena y un subtítulo en texto narran cada paso.
-- **Ingeniero**: panel con métricas agregadas (tasa de fallback/error, latencia p50/p95, tokens, coste estimado), registro de eventos y, al hacer clic en una máquina (o en la lista de agentes), su traza: proveedor, modelo, estado, latencia, tokens, coste estimado y error. El coste usa precios de lista orientativos (`src/data.js`); los planes gratuitos cuestan $0.
+- **Ingeniero**: panel con métricas agregadas (tasa de fallback/error, latencia p50/p95, tokens, coste estimado), registro de eventos y, al hacer clic en una máquina (o en la lista de agentes), su traza: proveedor, modelo, estado, latencia, tokens, coste estimado y error. El coste sale de la tabla de precios de `src/data.js`; los modelos gratuitos de NVIDIA cuestan $0 y un modelo que no esté en la tabla no muestra coste.
 
 ## Pregunta al asistente
 Copia `.env.example` a `.env.local` y define `VITE_API_URL` (POST `<VITE_API_URL>/ask` con `{question}` → `{text, abstained, citations[{act_id, quote}]}`; responde 429 si se agota el límite del servidor). `VITE_DAILY_LIMIT` (por defecto 5) es solo el contador mostrado, guardado en `localStorage`: no es una protección real. Sin `VITE_API_URL`, muestra una respuesta de demostración marcada como EJEMPLO.
@@ -46,7 +46,7 @@ Identidad: **imprenta oficial + ferrería vasca**, impresa a **dos tintas** (roj
 - **Tipografías** (instaladas con fontsource, sin CDN): titulares *Bevan*, texto *Old Standard TT*, trazas *Courier Prime*, sellos *Special Elite*. Para cambiar una: `npm i @fontsource/<fuente>`, cambia el `import` en `src/main.js` y las variables `--f-*` de `src/style.css`; las usadas dentro del lienzo son las constantes `MONO` y `TYPE` en `src/factory.js`.
 - **Enlaces profundos** (útiles para capturas): `?sample` (fuerza `runs.sample.json`) y `?run=21&mode=eng&agent=evaluator&ff=14` (índice de ejecución, modo, agente y segundos a avanzar; queda en pausa).
 
-Capturas en `docs/`: escritorio, sello de abstención, modo Ingeniero y móvil (375 px).
+Capturas en `docs/`: escritorio, sello de abstención, modo Ingeniero, móvil (375 px) y reformulación con respaldo.
 
 ## Accesibilidad
 Lista de agentes con botones (teclado), subtítulo `aria-live`, registro textual, estados con símbolo + texto (no solo color), `prefers-reduced-motion` (animación en pausa al cargar), objetivos táctiles ≥ 40 px y diseño responsive (cinta recta en escritorio, en escalera en móvil).

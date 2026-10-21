@@ -6,7 +6,7 @@ Todo funciona con datos públicos y modelos gratuitos.
 
 ## Resultados medidos
 
-Sobre 50 preguntas de evaluación (redactadas con IA a partir del corpus y **pendientes de revisión humana**) y 11 de robustez (coloquiales, en inglés, fuera de tema, con inyección), con modelos gratuitos de NVIDIA (línea base: una ejecución; actual: media de tres):
+Sobre 50 preguntas de evaluación (redactadas con IA a partir del corpus; en estas mediciones ninguna estaba aún revisada a mano, hoy lo están 25 de las 50) y 11 de robustez (coloquiales, en inglés, fuera de tema, con inyección), con modelos gratuitos de NVIDIA (línea base: una ejecución; actual: media de tres):
 
 | | Línea base | Actual |
 |---|---|---|
@@ -29,7 +29,7 @@ trazas ─> web/ (fábrica isométrica: modo juego y modo ingeniero)      evalua
 
 - **Router de LLM** (`llm_router.py`): cadena de respaldo entre proveedores, varios modelos y varias claves por proveedor, parámetros por modelo (para apagar el razonamiento), enfriamiento por clave o por modelo con espera, y orden de modelos distinto por rol (el revisor y el juez usan otra familia que el que responde).
 - **Núcleo RAG** (`chunking.py`, `retrieval.py`, `answer.py`): recuperación híbrida, respuesta con citas literales verificadas, un revisor que comprueba que las citas responden a lo preguntado, y un reescritor de consultas tras una abstención. Ver [docs/rag-design.md](docs/rag-design.md).
-- **Evaluaciones** (`evals.py`, `data/eval/`): 50 preguntas, comprobaciones automáticas (cifras, fechas, ids, cita correcta, abstención) y un juez LLM para la corrección semántica. Las preguntas están **pendientes de revisión humana**: ver `data/eval/REVIEW.md`.
+- **Evaluaciones** (`evals.py`, `data/eval/`): 50 preguntas, comprobaciones automáticas (cifras, fechas, ids, cita correcta, abstención) y un juez LLM para la corrección semántica. 25 de las 50 están revisadas a mano y el resto sigue pendiente: ver `data/eval/REVIEW.md`.
 - **API en vivo** (`api.py`): `POST /ask` con límite diario por visitante y global, caché y respuesta 503 limpia si los modelos gratuitos están saturados.
 - **Ejecución diaria** (`daily.py` + `.github/workflows/daily.yml`): ingesta, preguntas de demostración y despliegue de la web con trazas reales.
 - **Web** (`web/`): ver [web/README.md](web/README.md).
@@ -52,11 +52,14 @@ La primera pregunta descarga el modelo de embeddings (~220 MB) y construye el í
 
 ### Modelos y claves
 
-Las capas gratuitas cambian a menudo, así que **nada de modelos va fijo en el código**: se configuran en `.env` (ver `.env.example`).
+Hoy solo se usa NVIDIA (build.nvidia.com, capa gratuita). Las capas gratuitas cambian a menudo, así que **los modelos se configuran en `.env`** (ver `.env.example`), no en el código.
 
-- `*_API_KEY` o `*_API_KEYS` (varias separadas por comas, se rotan si una llega a su límite).
-- `*_MODELS` y `*_MODELS_<ROL>` (`ANSWER`, `EVAL`): modelos en orden de preferencia.
-- `python -m bopv_assistant.smoke` comprueba cuáles responden de verdad. A 19 de octubre de 2026, en NVIDIA responden `gpt-oss-20b`, `nemotron-3-super` y `nemotron-3.5-lightning`; `gpt-oss-120b` está retirado y `gemma-4-31b-it` da timeout.
+- `NVIDIA_API_KEYS`: una o varias claves separadas por comas; se rotan si una llega a su límite.
+- `NVIDIA_MODELS` y `NVIDIA_MODELS_<ROL>` (`ANSWER`, `EVAL`): modelos en orden de preferencia.
+- `NVIDIA_MODEL_PARAMS`: JSON con parámetros extra por modelo (para apagar el razonamiento).
+- `python -m bopv_assistant.smoke` comprueba cuáles responden de verdad. A 19 de octubre de 2026 responden `gpt-oss-20b`, `nemotron-3-super` y `nemotron-3.5-lightning`; `gpt-oss-120b` está retirado y `gemma-4-31b-it` da timeout.
+
+**Añadir otro proveedor** compatible con la API de OpenAI: una línea en `PROVIDERS` de `bopv_assistant/llm_router.py` (nombre, URL base, variable de clave, variable de modelo y modelo por defecto) y su nombre en la cadena de cada rol en `CHAINS`. Sus variables en `.env` siguen el mismo patrón (`<CLAVE>S`, `<MODELO>S`, `<MODELO>S_<ROL>`, `<MODELO>_PARAMS`). El router lo salta mientras no tenga clave.
 
 ## Evaluar
 
@@ -75,7 +78,7 @@ El informe se escribe en `data/eval/report.md`. Hasta que revises a mano las pre
 
 ## Fuente de datos
 
-API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open-data/) para el BOPV, sin clave. El proyecto trabaja solo con la versión en castellano: los LLM gratuitos con los que se probó rinden mal en euskera, y no se promete lo que no se puede medir.
+API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open-data/) para el BOPV, sin clave. Solo se usa la versión en castellano. Otras APIs del mismo portal, en [docs/fuentes-de-datos.md](docs/fuentes-de-datos.md).
 
 ## Estado
 
@@ -85,5 +88,5 @@ API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open
 - [x] Batería de 50 preguntas y runner con juez LLM
 - [x] API en vivo con límites y caché
 - [x] Web isométrica y ejecución diaria con despliegue en GitHub Pages
-- [ ] Revisión humana de las preguntas de evaluación
+- [ ] Revisión humana de las preguntas de evaluación (25 de 50)
 - [ ] Demo pública desplegada
