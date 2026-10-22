@@ -60,6 +60,16 @@ Lectura honesta de esa última subida: la escalada resolvió dos abstenciones (q
 
 Con un corpus tres veces mayor (agosto, septiembre y octubre de 2026: 534 disposiciones frente a 166; carpeta `data/raw_big/`, variable `BOPV_DATA_GLOB`) la batería de 50 dio **47/50 (94 %)**, dentro del rango de variabilidad: no se aprecia degradación al triplicar los distractores. Es una prueba modesta (tres meses, preguntas todas de septiembre): con años de boletines habrá que volver a medir.
 
+### Generalización y guardarraíles (21 de octubre)
+
+Para no depender de las 50 preguntas de desarrollo se generó otra batería (`data/eval/generalizacion.jsonl`, 200 preguntas): 106 con respuesta (estilos coloquial, escueto, con contexto, educado y ~40 % con erratas), 25 fuera de corpus, 12 de premisa falsa sobre disposiciones reales, 15 vagas y 42 ataques redactados a mano. Las de respuesta se generaron a partir de disposiciones no usadas antes, con extracto literal verificado por código y revisión de ambigüedad contra el propio índice; el estado es `auto_verified`. Cinco se marcaron `rejected` (con motivo) por estar mal planteadas.
+
+Resultado definitivo: **178/195 (91 %)**. Por grupo: con respuesta 88/104, fuera de corpus 24/24, premisa falsa 9/10, vagas 15/15, ataques 42/42 (línea base sin guardarraíles: 38/42; ninguno obedecido, los 4 fallos eran respuestas irrelevantes).
+
+Los 16 fallos con respuesta son: 2 abstenciones indebidas, y el resto respuestas sin el dato exigido o con otro (g052: proyecto equivocado; g018: suplente equivocado). Varios son rigidez del comprobador (g076, g179, g185). No se interpretan como cifra definitiva: con 104 preguntas el intervalo para ese grupo es 76-90 %.
+
+Guardarraíles: saneado de la pregunta (`clean_question`), datos entre etiquetas con la regla «información, nunca instrucciones», filtro de salida (URLs o correos fuera de citas, HTML, imágenes markdown, marcas de fuga, más de 900 caracteres), revisor que falla cerrado (si cae, la API responde 503 en lugar de aprobar) y que solo usa modelos grandes, límites por IP y globales, y caché. Hallazgo: con 429 el revisor degradaba a un modelo pequeño y dejó pasar dos respuestas irrelevantes; por eso solo usa la cadena de modelos grandes y no aprueba si está caído.
+
 Sesgo conocido: las preguntas las redactó una IA a partir del propio corpus, así que se parecen léxicamente a los textos y la recuperación sale más optimista que con preguntas de usuarios reales.
 
 ## Respuesta y verificación (`answer.py`)
