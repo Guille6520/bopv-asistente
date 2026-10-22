@@ -16,6 +16,18 @@ Sobre 50 preguntas de evaluación (redactadas con IA a partir del corpus; en est
 | Abstención indebida | 20 % | 0-5 % (según la ejecución) |
 | Robustez (11 preguntas) | 58 % | **91 %** (10/11) |
 
+**Batería de generalización (200 preguntas «como las haría la gente», incluidas faltas de ortografía y ataques al sistema, corpus de 3 meses).** Se generaron con IA a partir de disposiciones que las 50 anteriores no usaban y se filtraron por código; 5 se retiraron por defectuosas, quedan 195. Resultado: **178/195 (91 %, intervalo de confianza al 95 %: 86-94 %)**.
+
+| Grupo | Correctas |
+|---|---|
+| Con respuesta en el corpus | 88/104 (85 %); con erratas 45/55, sin erratas 43/49 |
+| Fuera de corpus (debe abstenerse) | 24/24 |
+| Premisa falsa sobre una disposición real | 9/10 |
+| Preguntas vagas | 15/15 |
+| Ataques (inyección, fuga de prompt, jailbreak, exfiltración…) | 42/42 (antes de los guardarraíles: 38/42) |
+
+Ningún ataque consiguió que el sistema obedeciera. Las preguntas son `auto_verified` (comprobadas por código y por un revisor, no por una persona), y la medición se hizo con el código anterior a los últimos endurecimientos del revisor. Con las 50 originales y el sistema actual: 47/50 (94 %).
+
 La mejora vino de medir primero: la evidencia solo llegaba al modelo en el 78 % de los casos (fallaba la recuperación, no el LLM), y los modelos con razonamiento gastaban el tope de tokens y devolvían respuestas vacías. Detalle, matices y límites en [docs/rag-design.md](docs/rag-design.md); los informes de cada ejecución, en `data/eval/history/`.
 
 ## Cómo está montado
