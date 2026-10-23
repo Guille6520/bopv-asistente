@@ -88,6 +88,5 @@ Motivo: cualquiera puede clonar y ejecutar `pytest` sin una clave. Las pruebas c
 ## Qué haría con más presupuesto
 
 - Un segundo proveedor de modelos y un revisor de otra familia que el que responde.
-- Revisión humana de las 195 preguntas de generalización y de las 11 de robustez.
 - Comprobar la vigencia de una norma (si fue modificada o derogada después).
 - Un índice persistente y una ingesta incremental para años de boletines, y volver a medir con ese corpus.
