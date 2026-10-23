@@ -1,6 +1,6 @@
 # Cómo revisar las preguntas de evaluación
 
-Las 50 preguntas de `questions.jsonl` las redactó una IA a partir del corpus de septiembre de 2026 (`data/raw/2026-09.es.jsonl`). Las que siguen en `status: "pending_human_review"` no están validadas: mientras haya alguna sin revisar, las cifras del informe son provisionales y no deberían enseñarse como resultado del proyecto.
+Las 50 preguntas de `questions.jsonl` las redactó una IA a partir del corpus de septiembre de 2026 (`data/raw/2026-09.es.jsonl`). Las 50 están ya en `status: "validated"` (revisadas por una persona). Siguen sin revisión humana las 11 de `stress.jsonl` (`pending_human_review`) y las 195 de `generalizacion.jsonl` (`auto_verified`: comprobadas por código y por un revisor): sus cifras se presentan como tales.
 
 Esta revisión es la parte que da valor a la evaluación. Si las preguntas o las respuestas de referencia tienen errores, el informe mide el error de la IA que las escribió y no la calidad del asistente.
 

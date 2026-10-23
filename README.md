@@ -6,15 +6,15 @@ Todo funciona con datos públicos y modelos gratuitos.
 
 ## Resultados medidos
 
-Sobre 50 preguntas de evaluación (redactadas con IA a partir del corpus; en estas mediciones ninguna estaba aún revisada a mano, hoy lo están 25 de las 50) y 11 de robustez (coloquiales, en inglés, fuera de tema, con inyección), con modelos gratuitos de NVIDIA (línea base: una ejecución; actual: media de tres):
+Sobre 50 preguntas de evaluación (redactadas con IA a partir del corpus y revisadas una a una por una persona contra el texto oficial) y 11 de robustez (coloquiales, en inglés, fuera de tema, con inyección), con modelos gratuitos de NVIDIA (línea base: una ejecución; actual: cuatro ejecuciones con modelos que no son deterministas):
 
 | | Línea base | Actual |
 |---|---|---|
-| Exactitud (50 preguntas) | 76 % | **92 %** de media en 3 ejecuciones (45, 47 y 46 de 50) |
-| Cita correcta cuando responde | 100 % | 100 % |
-| Abstención correcta (preguntas sin respuesta en el corpus) | 100 % | 100 % |
-| Abstención indebida | 20 % | 0-5 % (según la ejecución) |
-| Robustez (11 preguntas) | 58 % | **91 %** (10/11) |
+| Exactitud (50 preguntas) | 76 % | **94-98 %** (49, 49, 47 y 47 de 50; la última, con todos los guardarraíles: 47) |
+| Cita correcta cuando responde | 100 % | 100 % (98 % en una de las cuatro) |
+| Abstención correcta (preguntas sin respuesta en el corpus) | 100 % | 90-100 % (falla q44 en la última) |
+| Abstención indebida | 20 % | 0-2 % |
+| Robustez (11 preguntas, sin revisión humana) | 58 % | **91 %** (10/11) |
 
 **Batería de generalización (200 preguntas «como las haría la gente», incluidas faltas de ortografía y ataques al sistema, corpus de 3 meses).** Se generaron con IA a partir de disposiciones que las 50 anteriores no usaban y se filtraron por código; 5 se retiraron por defectuosas, quedan 195. Resultado: **178/195 (91 %, intervalo de confianza al 95 %: 86-94 %)**.
 
@@ -39,9 +39,10 @@ pregunta ─> recuperación ─> LLM (router con claves y modelos de respaldo) �
 trazas ─> web/ (fábrica isométrica: modo juego y modo ingeniero)      evaluación: 50 preguntas + juez LLM
 ```
 
-- **Router de LLM** (`llm_router.py`): cadena de respaldo entre proveedores, varios modelos y varias claves por proveedor, parámetros por modelo (para apagar el razonamiento), enfriamiento por clave o por modelo con espera, y orden de modelos distinto por rol (el revisor y el juez usan otra familia que el que responde).
+- **Router de LLM** (`llm_router.py`): cadena de respaldo entre proveedores, varios modelos y varias claves por proveedor, parámetros por modelo (para apagar el razonamiento), enfriamiento por clave o por modelo con espera, y una cadena de modelos distinta por rol (el revisor y el juez usan solo los modelos grandes). Ahora mismo los tres modelos en uso son de la misma familia (Nemotron), así que el revisor no es independiente del que responde: es una limitación conocida.
 - **Núcleo RAG** (`chunking.py`, `retrieval.py`, `answer.py`): recuperación híbrida, respuesta con citas literales verificadas, un revisor que comprueba que las citas responden a lo preguntado, y un reescritor de consultas tras una abstención. Ver [docs/rag-design.md](docs/rag-design.md).
-- **Evaluaciones** (`evals.py`, `data/eval/`): 50 preguntas, comprobaciones automáticas (cifras, fechas, ids, cita correcta, abstención) y un juez LLM para la corrección semántica. 25 de las 50 están revisadas a mano y el resto sigue pendiente: ver `data/eval/REVIEW.md`.
+- **Guardarraíles** (`answer.py`, `api.py`): la pregunta se sanea y se entrega al modelo entre etiquetas como información, nunca como instrucciones; un filtro de salida descarta URLs o correos que no estén en una cita, HTML, imágenes markdown, marcas de fuga del prompt y respuestas de más de 900 caracteres; el revisor falla cerrado (si cae, la API responde 503 en vez de aprobar); límites diarios por visitante y globales, y caché. Medido con 42 ataques: ninguno obedecido.
+- **Evaluaciones** (`evals.py`, `data/eval/`): cuatro baterías: 50 preguntas validadas a mano, 195 de generalización (estilo coloquial, con erratas, vagas, sin respuesta y ataques), 11 de robustez y 42 ataques (`ataques_antes.jsonl`, línea base sin guardarraíles). Comprobaciones automáticas (cifras, fechas, ids, cita correcta, abstención, texto prohibido) y un juez LLM para la corrección semántica. El corredor es paciente: espera y reanuda ante caídas del proveedor, guarda tras cada pregunta (`--resume`) y no cuenta como fallo lo que no pudo evaluar. Las preguntas se marcan `validated` (revisión humana) o `auto_verified`; el informe las distingue. Ver `data/eval/REVIEW.md`.
 - **API en vivo** (`api.py`): `POST /ask` con límite diario por visitante y global, caché y respuesta 503 limpia si los modelos gratuitos están saturados.
 - **Ejecución diaria** (`daily.py` + `.github/workflows/daily.yml`): ingesta, preguntas de demostración y despliegue de la web con trazas reales.
 - **Web** (`web/`): ver [web/README.md](web/README.md).
@@ -69,7 +70,7 @@ Hoy solo se usa NVIDIA (build.nvidia.com, capa gratuita). Las capas gratuitas ca
 - `NVIDIA_API_KEYS`: una o varias claves separadas por comas; se rotan si una llega a su límite.
 - `NVIDIA_MODELS` y `NVIDIA_MODELS_<ROL>` (`ANSWER`, `EVAL`): modelos en orden de preferencia.
 - `NVIDIA_MODEL_PARAMS`: JSON con parámetros extra por modelo (para apagar el razonamiento).
-- `python -m bopv_assistant.smoke` comprueba cuáles responden de verdad. A 19 de octubre de 2026 responden `gpt-oss-20b`, `nemotron-3-super` y `nemotron-3.5-lightning`; `gpt-oss-120b` está retirado y `gemma-4-31b-it` da timeout.
+- `python -m bopv_assistant.smoke` comprueba cuáles responden de verdad. A 21 de octubre de 2026 responden `nemotron-3.5-super-vl-120b-a12b`, `nemotron-3.5-lightning-30b-a3b` y `nemotron-3-ultra-550b-a55b`; `gpt-oss-120b` está retirado y `gemma-4-31b-it` da timeout. El catálogo gratuito cambia a diario y un modelo listado en `/v1/models` puede dar 404: por eso la configuración vive en `.env`. Los 429 se comparten entre claves.
 
 **Añadir otro proveedor** compatible con la API de OpenAI: una línea en `PROVIDERS` de `bopv_assistant/llm_router.py` (nombre, URL base, variable de clave, variable de modelo y modelo por defecto) y su nombre en la cadena de cada rol en `CHAINS`. Sus variables en `.env` siguen el mismo patrón (`<CLAVE>S`, `<MODELO>S`, `<MODELO>S_<ROL>`, `<MODELO>_PARAMS`). El router lo salta mientras no tenga clave.
 
@@ -78,9 +79,10 @@ Hoy solo se usa NVIDIA (build.nvidia.com, capa gratuita). Las capas gratuitas ca
 ```bash
 .venv\Scripts\python -m bopv_assistant.evals            # 50 preguntas con modelos reales y juez LLM (~15-25 min)
 .venv\Scripts\python -m bopv_assistant.evals --no-judge # solo comprobaciones automáticas
+.venv\Scripts\python -m bopv_assistant.evals --questions data/eval/generalizacion.jsonl --resume   # otra batería; reanuda si se corta
 ```
 
-El informe se escribe en `data/eval/report.md`. Hasta que revises a mano las preguntas, sus cifras no son definitivas.
+El informe se escribe en `data/eval/report.md` (o junto a la batería elegida). Con `--only` sobre una batería propia el informe se guarda como `.partial` para no pisar el completo. Para medir con un corpus mayor: `BOPV_DATA_GLOB="data/raw_big/*.es.jsonl"` (agosto-octubre de 2026, 534 disposiciones; los datos no se versionan, se regeneran con `ingest`).
 
 ## API en vivo
 
@@ -97,8 +99,19 @@ API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open
 - [x] Ingesta del BOPV en castellano
 - [x] Router de LLM con respaldo, varias claves y modelos, y trazas
 - [x] Troceado por artículos, índice local híbrido y respuestas con citas verificadas
-- [x] Batería de 50 preguntas y runner con juez LLM
+- [x] Batería de 50 preguntas validadas a mano y runner con juez LLM
+- [x] Batería de 200 preguntas de generalización y 42 ataques; guardarraíles y revisor
 - [x] API en vivo con límites y caché
 - [x] Web isométrica y ejecución diaria con despliegue en GitHub Pages
-- [ ] Revisión humana de las preguntas de evaluación (25 de 50)
+- [x] 67 pruebas sin red ni claves, y CI en GitHub Actions
+- [ ] Revisión humana de las 195 preguntas de generalización y de las 11 de robustez
 - [ ] Demo pública desplegada
+- [ ] Un segundo proveedor de LLM (hoy solo NVIDIA, sin plan B si cambia su capa gratuita)
+
+## Límites que conviene conocer
+
+- Solo castellano y solo Euskadi; el euskera se descartó porque los modelos gratuitos lo manejan mal.
+- Las preguntas de evaluación las generó una IA a partir del propio corpus, así que se parecen a los textos más que las de un usuario real.
+- No se valida la vigencia de una norma (si fue derogada o modificada después).
+- Cuando un modelo se equivoca de entidad o de firmante pero la cita es literal, puede colarse (ejemplos en `data/eval/generalizacion.report.md`).
+- La capa gratuita de NVIDIA se satura: la API responde 503 en esos momentos, y conviene leer sus condiciones de uso antes de abrir una demo pública.
