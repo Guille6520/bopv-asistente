@@ -11,7 +11,7 @@ Qué hay montado, cómo probarlo en 10 minutos y qué depende de ti. Todo está 
 | Núcleo RAG: recuperación híbrida, respuesta con citas, revisor, reescritor | Hecho | `answer.py`, `retrieval.py`, `chunking.py` |
 | Evaluación (50 validadas + 195 de generalización + 42 ataques + 11 de robustez) | **94-98 %** en las 50, **91 %** en las 195 (ataques 42/42), **91 %** en robustez; las 50 revisadas a mano | `data/eval/`, `docs/rag-design.md` |
 | API en vivo con límite diario y caché | Hecha y probada en local | `bopv_assistant/api.py` |
-| Ejecución diaria + despliegue en GitHub Pages | Probada en local; **no probada en GitHub** | `.github/workflows/`, `daily.py` |
+| Despliegue de la web grabada en GitHub Pages (`pages.yml`) y ejecución manual con modelos reales (`daily.yml`) | La web compila y carga las ejecuciones grabadas en local; el despliegue en GitHub se está probando | `.github/workflows/`, `daily.py` |
 | Web «La Fábrica» | Hecha (capturas en `web/docs/`) | `web/` |
 | Dockerfile de la API | Escrito, **no probado** (no hay Docker en este equipo) | `Dockerfile` |
 
@@ -53,7 +53,7 @@ Repetir las evaluaciones (unos 8 minutos con modelos reales):
 1. Las claves antiguas de NVIDIA ya están revocadas. Pon las vigentes en `NVIDIA_API_KEYS` de `.env` y borra `.env.bak`, que guarda las anteriores.
 2. **Revisa a mano las preguntas de `generalizacion.jsonl` (195) y `stress.jsonl` (11)** (`data/eval/REVIEW.md`): las 50 de `questions.jsonl` ya están validadas, pero las demás siguen como `auto_verified` o pendientes y sus cifras se presentan como tales.
 3. **Lee las *API Trial Terms* de NVIDIA** antes de publicar un demo con ellas: el servicio es de prueba y no se sabe si una demo pública de portafolio entra.
-4. Con el repositorio ya creado, seguir `docs/DEPLOY.md` (secreto `NVIDIA_API_KEYS` y Pages con «GitHub Actions»).
+4. Con el repositorio ya creado, activa Pages con «GitHub Actions» (`docs/DEPLOY.md`). El secreto `NVIDIA_API_KEYS` solo hace falta para la ejecución manual con modelos reales.
 
 ## Límites conocidos
 
