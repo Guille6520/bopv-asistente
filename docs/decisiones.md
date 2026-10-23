@@ -8,7 +8,7 @@ Cada entrada dice lo que hay, la alternativa que no se tomó, el motivo y la evi
 Alternativa: toda España y euskera. Motivo: abarcar toda España multiplica la ingesta y la evaluación sin cambiar lo que demuestra el proyecto. El euskera se descartó porque los modelos gratuitos lo manejaban mal. Evidencia: ninguna medición propia; es una decisión de alcance tomada al ver los primeros resultados.
 
 **2. API abierta de Open Data Euskadi, sin clave ni scraping.**
-Alternativa: descargar y procesar los PDF. Motivo: la API entrega el texto de cada disposición (HTML que la ingesta limpia) con un identificador estable (`2026/09/3754`), que es lo que permite citar. Los anexos que solo existen como PDF quedan fuera: hay disposiciones que solo dicen «Véase el .PDF», y las preguntas de evaluación evitan esos casos.
+Alternativa: descargar y procesar los PDF. Motivo: la API entrega el texto de cada disposición (HTML que la ingesta limpia) con un identificador estable (`2026/09/3754`), que es lo que permite citar. Los anexos que solo existen como PDF quedan fuera: en el corpus de tres meses, 168 de 534 disposiciones (31 %) remiten a algún PDF y 36 (7 %) son sobre todo PDF. Es una pérdida de cobertura real, no una decisión de calidad: la API da la URL del PDF oficial (campo `downloadable`), que la ingesta no guarda; falta comprobar si ese PDF incluye los anexos. Las preguntas de evaluación evitan esos casos.
 
 ## Recuperación
 

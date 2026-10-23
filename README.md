@@ -116,6 +116,7 @@ API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open
 
 - Solo castellano y solo Euskadi; el euskera se descartó porque los modelos gratuitos lo manejan mal.
 - Las preguntas de evaluación las generó una IA a partir del propio corpus, así que se parecen a los textos más que las de un usuario real.
+- Los anexos que solo existen como PDF no se leen: ni se descargan ni se indexan. En el corpus de tres meses, 168 de 534 disposiciones (31 %) remiten a algún PDF («Véase el .PDF») y 36 (7 %) son sobre todo PDF. Las preguntas sobre listas de adjudicatarios, puntuaciones o tablas suelen acabar en «No lo encuentro».
 - No se valida la vigencia de una norma (si fue derogada o modificada después).
 - Cuando un modelo se equivoca de entidad o de firmante pero la cita es literal, puede colarse (ejemplos en `data/eval/generalizacion.report.md`).
 - La capa gratuita de NVIDIA se satura: la API responde 503 en esos momentos, y conviene leer sus condiciones de uso antes de abrir una demo pública.
