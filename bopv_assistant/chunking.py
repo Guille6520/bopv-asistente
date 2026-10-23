@@ -6,6 +6,7 @@ from pathlib import Path
 
 ARTICLE_RE = re.compile(r"^(Art[íi]culo\s+\d+[^\n]{0,120})$", re.MULTILINE)
 MAX_CHARS = 1200
+ANNEX_MARK = "ANEXOS (PDF oficial del BOPV)"  # lo que sigue es texto de los anexos en PDF (ver pdfs.py), no del cuerpo
 
 
 @dataclass
@@ -47,7 +48,7 @@ def _windows(text: str, max_chars: int) -> list[str]:
 
 
 def chunk_act(record: dict, max_chars: int = MAX_CHARS) -> list[Chunk]:
-    text = record.get("text") or ""
+    text, _, annex = (record.get("text") or "").partition(f"\n\n{ANNEX_MARK}\n")
     metadata = {k: record.get(k) for k in ("publish_date", "department", "normative_range", "section")}
     matches = list(ARTICLE_RE.finditer(text))
     sections: list[tuple[str, str]] = []
@@ -58,6 +59,8 @@ def chunk_act(record: dict, max_chars: int = MAX_CHARS) -> list[Chunk]:
             sections.append((m.group(1).strip(), text[m.end():end].strip()))
     else:
         sections.append(("", text.strip()))
+    if annex.strip():
+        sections.append(("Anexos (PDF oficial)", annex.strip()))
 
     chunks = [Chunk(f"{record['id']}#0", record["id"], record["title"], "Título", record["title"], metadata)]
     for heading, body in sections:
