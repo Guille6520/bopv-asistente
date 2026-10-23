@@ -1,10 +1,10 @@
-name: Ejecución diaria y despliegue
+name: Ejecución con modelos reales (manual)
 
-# Descarga el BOPV del mes, responde las preguntas de demostración con modelos reales, convierte las
-# trazas en web/public/data/runs.json y publica la web estática en GitHub Pages con esos datos reales.
+# Solo se lanza a mano y necesita el secreto NVIDIA_API_KEYS. Descarga el BOPV del mes, responde las preguntas
+# de demostración con modelos reales, convierte las trazas en web/public/data/runs.json y publica la web
+# estática en GitHub Pages con esos datos. No hay ejecución programada: gasta el cupo gratuito de las claves.
+# La web pública normal la despliega pages.yml con las ejecuciones grabadas, sin claves.
 on:
-  schedule:
-    - cron: "17 5 * * *"   # 05:17 UTC (evita el minuto 0, que va saturado)
   workflow_dispatch:
 
 permissions:

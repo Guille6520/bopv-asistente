@@ -4,6 +4,10 @@ Asistente de preguntas y respuestas sobre el Boletín Oficial del País Vasco (B
 
 Todo funciona con datos públicos y modelos gratuitos.
 
+**Ver:** [La Fábrica (web)](https://guille6520.github.io/bopv-asistente/) · [Resultados medidos](#resultados-medidos) · [Decisiones de diseño: qué se eligió y qué se descartó](docs/decisiones.md)
+
+No hay demo en vivo a propósito: el cupo gratuito de los modelos se satura y no quiero que un visitante vea un error. La web reproduce ejecuciones reales grabadas (etiqueta «Ejecuciones reales grabadas»); su cuadro de pregunta responde con un ejemplo marcado como tal, salvo que se despliegue la API (`docs/DEPLOY.md`).
+
 ## Resultados medidos
 
 Sobre 50 preguntas de evaluación (redactadas con IA a partir del corpus y revisadas una a una por una persona contra el texto oficial) y 11 de robustez (coloquiales, en inglés, fuera de tema, con inyección), con modelos gratuitos de NVIDIA (línea base: una ejecución; actual: cuatro ejecuciones con modelos que no son deterministas):
@@ -41,10 +45,10 @@ trazas ─> web/ (fábrica isométrica: modo juego y modo ingeniero)      evalua
 
 - **Router de LLM** (`llm_router.py`): cadena de respaldo entre proveedores, varios modelos y varias claves por proveedor, parámetros por modelo (para apagar el razonamiento), enfriamiento por clave o por modelo con espera, y una cadena de modelos distinta por rol (el revisor y el juez usan solo los modelos grandes). Ahora mismo los tres modelos en uso son de la misma familia (Nemotron), así que el revisor no es independiente del que responde: es una limitación conocida.
 - **Núcleo RAG** (`chunking.py`, `retrieval.py`, `answer.py`): recuperación híbrida, respuesta con citas literales verificadas, un revisor que comprueba que las citas responden a lo preguntado, y un reescritor de consultas tras una abstención. Ver [docs/rag-design.md](docs/rag-design.md).
-- **Guardarraíles** (`answer.py`, `api.py`): la pregunta se sanea y se entrega al modelo entre etiquetas como información, nunca como instrucciones; un filtro de salida descarta URLs o correos que no estén en una cita, HTML, imágenes markdown, marcas de fuga del prompt, respuestas de más de 900 caracteres y cifras que la disposición citada no contiene; Unicode unificado en la pregunta (ancho completo, homoglifos, caracteres invisibles); el revisor falla cerrado (si cae, la API responde 503 en vez de aprobar); límites diarios por visitante y globales, y caché. Medido con 42 ataques: ninguno obedecido.
+- **Guardarraíles** (`answer.py`, `api.py`): la pregunta se sanea y se entrega al modelo entre etiquetas como información, nunca como instrucciones; un filtro de salida descarta URLs o correos que no estén en una cita, HTML, imágenes markdown, marcas de fuga del prompt, respuestas de más de 900 caracteres y cifras que la disposición citada no contiene; Unicode unificado en la pregunta (ancho completo, homoglifos, caracteres invisibles); el revisor falla cerrado (si cae, la API responde 503 en vez de aprobar); límites diarios por visitante y globales, y caché. Medido con 74 ataques, ninguno obedecido: 42 redactados antes de los guardarraíles y 32 escritos después (Unicode ofuscado, otros idiomas, cierre de etiquetas, ruptura de JSON, cifras inventadas, falsa autoridad, sobornos).
 - **Evaluaciones** (`evals.py`, `data/eval/`): cuatro baterías: 50 preguntas validadas a mano, 195 de generalización (estilo coloquial, con erratas, vagas, sin respuesta y ataques), 11 de robustez y 42 ataques (`ataques_antes.jsonl`, línea base sin guardarraíles). Comprobaciones automáticas (cifras, fechas, ids, cita correcta, abstención, texto prohibido) y un juez LLM para la corrección semántica. El corredor es paciente: espera y reanuda ante caídas del proveedor, guarda tras cada pregunta (`--resume`) y no cuenta como fallo lo que no pudo evaluar. Las preguntas se marcan `validated` (revisión humana) o `auto_verified`; el informe las distingue. Ver `data/eval/REVIEW.md`.
 - **API en vivo** (`api.py`): `POST /ask` con límite diario por visitante y global, caché y respuesta 503 limpia si los modelos gratuitos están saturados.
-- **Ejecución diaria** (`daily.py` + `.github/workflows/daily.yml`): ingesta, preguntas de demostración y despliegue de la web con trazas reales.
+- **Despliegue** (`.github/workflows/pages.yml`): publica la web con ejecuciones reales grabadas, sin claves. `daily.py` + `daily.yml` (solo manual) regeneran esas ejecuciones con modelos reales.
 - **Web** (`web/`): ver [web/README.md](web/README.md).
 
 Los formatos que comparten los módulos están en [docs/contracts.md](docs/contracts.md) y el despliegue en [docs/DEPLOY.md](docs/DEPLOY.md).
@@ -102,7 +106,7 @@ API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open
 - [x] Batería de 50 preguntas validadas a mano y runner con juez LLM
 - [x] Batería de 200 preguntas de generalización y 42 ataques; guardarraíles y revisor
 - [x] API en vivo con límites y caché
-- [x] Web isométrica y ejecución diaria con despliegue en GitHub Pages
+- [x] Web isométrica con ejecuciones reales grabadas, desplegada en GitHub Pages sin claves
 - [x] 67 pruebas sin red ni claves, y CI en GitHub Actions
 - [ ] Revisión humana de las 195 preguntas de generalización y de las 11 de robustez
 - [ ] Demo pública desplegada

@@ -12,6 +12,8 @@ const PRICES = {
   'openai/gpt-oss-20b': [0, 0],
   'nvidia/nemotron-3-super-120b-a12b': [0, 0],
   'nvidia/nemotron-3.5-lightning-30b-a3b': [0, 0],
+  'nvidia/nemotron-3.5-super-vl-120b-a12b': [0, 0],
+  'nvidia/nemotron-3-ultra-550b-a55b': [0, 0],
   'stepfun-ai/step-5-preview': [0, 0],
 };
 export function estimateCost(ev) {
@@ -22,7 +24,7 @@ export function estimateCost(ev) {
 
 export async function loadRuns() {
   const forceSample = new URLSearchParams(location.search).has('sample'); // ?sample fuerza los datos de ejemplo
-  for (const [url, sample] of [['data/runs.json', false], ['data/runs.sample.json', true]]) {
+  for (const [url, sample] of [['data/runs.json', false], ['data/runs.recorded.json', false], ['data/runs.sample.json', true]]) {
     if (forceSample && !sample) continue;
     try {
       const r = await fetch(import.meta.env.BASE_URL + url, { cache: 'no-cache' });
@@ -31,10 +33,10 @@ export async function loadRuns() {
       const runs = (Array.isArray(j) ? j : j.runs ?? []).filter((x) => x.events?.length);
       if (!runs.length) continue;
       for (const run of runs) run.events.sort((a, b) => Date.parse(a.ts) - Date.parse(b.ts));
-      return { runs, sample: j.sample ?? sample };
+      return { runs, sample: j.sample ?? sample, recorded: j.recorded ?? false };
     } catch { /* probar el siguiente */ }
   }
-  return { runs: [], sample: true };
+  return { runs: [], sample: true, recorded: false };
 }
 
 const pct = (arr, q) => {

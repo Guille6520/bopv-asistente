@@ -50,7 +50,7 @@ const statusOf = (ev) => {
   return ['ok', '✓ ok'];
 };
 
-const { runs, sample } = await loadRuns();
+const { runs, sample, recorded } = await loadRuns();
 const agentState = Object.fromEntries(AGENTS.map((a) => [a, ['idle', '']]));
 let run = runs[0], mode = 'game', selected = null;
 
@@ -100,6 +100,7 @@ const label = (r) => `${new Date(r.started_at).toLocaleString('es-ES', { dateSty
 sel.innerHTML = runs.map((r, i) => `<option value="${i}">${esc(label(r))}</option>`).join('');
 sel.addEventListener('change', () => { run = runs[+sel.value]; factory.load(run); renderDetail(); });
 $('#sample-badge').hidden = !sample;
+$('#recorded-badge').hidden = !recorded;
 $('#restart').addEventListener('click', () => { factory.restart(); factory.play(); $('#play').textContent = '⏸ Pausa'; });
 $('#play').addEventListener('click', () => {
   if (factory.done) { factory.restart(); factory.play(); $('#play').textContent = '⏸ Pausa'; return; }
