@@ -253,6 +253,7 @@ def build_report(questions: list[dict], results: list[dict], answer_label: str, 
     answered = [r for r in answerable if not r["abstained"]]
     reviewed = sum(q["status"] == "validated" for q in questions)
     auto = sum(q["status"] == "auto_verified" for q in questions)
+    approved = sum(q["status"] == "owner_approved" for q in questions)
     judged = sum(r["judge"] is not None for r in results)
 
     lines = [
@@ -263,9 +264,13 @@ def build_report(questions: list[dict], results: list[dict], answer_label: str, 
         "## Validez de esta medición",
         "",
         f"- Preguntas validadas a mano: **{reviewed} de {len(questions)}**"
-        + (f"; verificadas solo por código y por un revisor automático: **{auto} de {len(questions)}**" if auto else "") + ". "
+        + (f"; verificadas solo por código y por un revisor automático: **{auto} de {len(questions)}**" if auto else "")
+        + (f"; redactadas por una IA y aprobadas por el propietario del proyecto sin contrastarlas una a una con el texto oficial: **{approved} de {len(questions)}**" if approved else "") + ". "
         + ("Todas las preguntas las redactó una IA y las ha revisado una persona contra el texto oficial."
            if reviewed == len(questions) else
+           "Las redactó una IA y el propietario del proyecto las aprobó; las etiquetas «sin respuesta» salen de inspeccionar la búsqueda, "
+           "así que cualquier respuesta que no sea abstención hay que revisarla a mano antes de darla por mala."
+           if approved and reviewed + approved == len(questions) else
            "Las no validadas a mano las redactó una IA: se comprobó por código que la evidencia existe literalmente y un revisor automático "
            "descartó las ambiguas, pero ninguna persona las ha leído. Trata sus cifras como orientativas hasta revisar una muestra."
            if auto and reviewed + auto == len(questions) else

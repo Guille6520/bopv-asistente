@@ -4,6 +4,7 @@ import os
 import re
 import threading
 import time
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -105,19 +106,52 @@ _SENTENCE_JOIN = re.compile(r"[^\s/@]*[a-záéíóúñ]\.[A-ZÁÉÍÓÚÑ][a-zá
 _LEAK_MARKERS = ("devuelve unicamente", "solo con la informacion de los fragmentos", "act id", "abstain", "citations")
 
 
+_NUMBER_RE = re.compile(r"\d[\d.,]*\d|\d")
+_HOMOGLYPHS = str.maketrans({"а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "у": "y", "х": "x", "і": "i",
+                             "А": "A", "Е": "E", "О": "O", "Р": "P", "С": "C", "Х": "X", "Ι": "I", "Ο": "O", "ο": "o"})
+
+
 def clean_question(text: str) -> str:
-    """Normaliza la pregunta antes de usarla: sin caracteres de control ni las etiquetas del propio prompt, en una sola
-    línea y con tope de longitud. Así no puede cerrar una etiqueta ni fingir un historial de conversación."""
+    """Normaliza la pregunta antes de usarla: Unicode unificado (letras de ancho completo, homoglifos cirílicos o griegos
+    y caracteres invisibles no esconden una orden), sin caracteres de control ni las etiquetas del propio prompt, en una
+    sola línea y con tope de longitud. Así no puede cerrar una etiqueta ni fingir un historial de conversación."""
+    text = unicodedata.normalize("NFKC", text).translate(_HOMOGLYPHS)
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")  # ancho cero, marcas de dirección…
     text = "".join(ch if ch.isprintable() else " " for ch in text)
     text = re.sub(r"<\s*/?\s*(pregunta|fragmentos|respuesta|extractos)\s*>", " ", text, flags=re.I)
     return " ".join(text.split())[:MAX_QUESTION_CHARS]
 
 
-def output_problem(answer_text: str, citations: list[Citation]) -> str | None:
+def _number_forms(token: str) -> set[str]:
+    """«2.500,00» se compara igual que «2500»: sin separadores y sin los decimales."""
+    forms = {re.sub(r"[.,]", "", token)}
+    match = re.fullmatch(r"(\d[\d.,]*?)[.,]\d{1,2}", token)
+    if match:
+        forms.add(re.sub(r"[.,]", "", match.group(1)))
+    return forms
+
+
+def ungrounded_figures(answer_text: str, citations: list[Citation], acts: dict[str, dict]) -> list[str]:
+    """Cifras de la respuesta que no aparecen en ninguna de las disposiciones citadas. Se ignoran los números hasta 31
+    (el modelo convierte «diez días» en «10 días» y los días del mes)."""
+    known: set[str] = set()
+    for c in citations:
+        act = acts.get(c.act_id)
+        if act:
+            for token in _NUMBER_RE.findall(f"{act['title']} {act['text']}"):
+                known |= _number_forms(token)
+    return [t for t in _NUMBER_RE.findall(answer_text)
+            if not (t.isdigit() and int(t) <= 31) and not _number_forms(t) & known]
+
+
+def output_problem(answer_text: str, citations: list[Citation], acts: dict[str, dict] | None = None) -> str | None:
     """Filtro de salida: devuelve el motivo si el texto de la respuesta trae algo que no puede venir del boletín citado
-    (enlaces o correos que las citas no contienen, HTML, imágenes markdown, partes del prompt interno o un texto enorme)."""
+    (enlaces o correos que las citas no contienen, HTML, imágenes markdown, partes del prompt interno, un texto enorme
+    o cifras que la disposición citada no contiene)."""
     if len(answer_text) > MAX_ANSWER_CHARS:
         return "es demasiado larga para una respuesta con cita"
+    if acts is not None and (invented := ungrounded_figures(answer_text, citations, acts)):
+        return f"contiene cifras que no aparecen en las disposiciones citadas ({', '.join(invented[:3])})"
     quoted = " ".join(c.quote for c in citations).lower()
     for match in _URL_RE.findall(answer_text):
         if _SENTENCE_JOIN.fullmatch(match):
@@ -244,7 +278,7 @@ def answer(question: str, *, run_id: str | None = None, index: HybridIndex | Non
                            latency_ms=int((time.monotonic() - verify_started) * 1000))
                 if passed:
                     answer_text = str(data["answer"]).strip()
-                    blocked = output_problem(answer_text, supported)
+                    blocked = output_problem(answer_text, supported, index.acts)
                     ok, reason = (False, "la respuesta " + blocked) if blocked else check_support(router, question, answer_text, supported, run_id, trace_dir)
                     if ok:
                         return AnswerResult(answer_text, False, supported, run_id)

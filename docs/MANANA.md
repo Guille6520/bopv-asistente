@@ -1,6 +1,6 @@
 # Guía para retomar (2026-10-21)
 
-Qué hay montado, cómo probarlo en 10 minutos y qué depende de ti. Todo está en la rama `feat/llm-router`, sin `push` (no hay repositorio remoto).
+Qué hay montado, cómo probarlo en 10 minutos y qué depende de ti. Todo está en la rama `feat/llm-router`.
 
 ## Estado
 
@@ -9,7 +9,7 @@ Qué hay montado, cómo probarlo en 10 minutos y qué depende de ti. Todo está 
 | Ingesta del BOPV (castellano) | Hecha | `bopv_assistant/ingest.py` |
 | Router de LLM (4 claves de NVIDIA, 4 modelos, sin razonamiento) | Hecho y probado con claves reales | `bopv_assistant/llm_router.py`, `.env` |
 | Núcleo RAG: recuperación híbrida, respuesta con citas, revisor, reescritor | Hecho | `answer.py`, `retrieval.py`, `chunking.py` |
-| Evaluación (50 preguntas + 11 de robustez) | **92 %** de media en 3 ejecuciones y **91 %** en robustez; 25 de las 50 preguntas revisadas a mano | `data/eval/`, `docs/rag-design.md` |
+| Evaluación (50 validadas + 195 de generalización + 42 ataques + 11 de robustez) | **94-98 %** en las 50, **91 %** en las 195 (ataques 42/42), **91 %** en robustez; las 50 revisadas a mano | `data/eval/`, `docs/rag-design.md` |
 | API en vivo con límite diario y caché | Hecha y probada en local | `bopv_assistant/api.py` |
 | Ejecución diaria + despliegue en GitHub Pages | Probada en local; **no probada en GitHub** | `.github/workflows/`, `daily.py` |
 | Web «La Fábrica» | Hecha (capturas en `web/docs/`) | `web/` |
@@ -50,14 +50,14 @@ Repetir las evaluaciones (unos 8 minutos con modelos reales):
 
 ## Lo que depende de ti
 
-1. **Revoca la clave de NVIDIA que se pegó en el chat** y crea una nueva; ponla en `NVIDIA_API_KEYS` de `.env`. `.env.bak` guarda las claves anteriores: bórralo cuando termines.
-2. **Acaba la revisión de las preguntas** de `data/eval/questions.jsonl` (`data/eval/REVIEW.md`): quedan 25 en `pending_human_review`. Mientras no estén todas validadas, el 92 % no es una cifra defendible.
+1. Las claves antiguas de NVIDIA ya están revocadas. Pon las vigentes en `NVIDIA_API_KEYS` de `.env` y borra `.env.bak`, que guarda las anteriores.
+2. **Revisa a mano las preguntas de `generalizacion.jsonl` (195) y `stress.jsonl` (11)** (`data/eval/REVIEW.md`): las 50 de `questions.jsonl` ya están validadas, pero las demás siguen como `auto_verified` o pendientes y sus cifras se presentan como tales.
 3. **Lee las *API Trial Terms* de NVIDIA** antes de publicar un demo con ellas: el servicio es de prueba y no se sabe si una demo pública de portafolio entra.
-4. Crear el repositorio en GitHub, subir la rama y seguir `docs/DEPLOY.md` (secreto `NVIDIA_API_KEYS` y Pages con «GitHub Actions»).
+4. Con el repositorio ya creado, seguir `docs/DEPLOY.md` (secreto `NVIDIA_API_KEYS` y Pages con «GitHub Actions»).
 
 ## Límites conocidos
 
-- Los modelos no son deterministas: la versión final dio 45, 47 y 46 de 50 en tres ejecuciones idénticas. Diferencias de un par de puntos entre versiones no son significativas.
+- Los modelos no son deterministas: la versión final dio 49, 49, 47 y 47 de 50 en cuatro ejecuciones. Diferencias de un par de puntos entre versiones no son significativas.
 - Las preguntas de evaluación salen del propio corpus: se parecen léxicamente a los textos y la recuperación sale optimista.
 - El corpus por defecto es solo septiembre de 2026 (166 disposiciones, ~3.800 fragmentos). Con tres meses (534 disposiciones) la batería dio 94 %, sin degradación apreciable; con años de boletines habrá que reevaluar. Para probarlo: `BOPV_DATA_GLOB="data/raw_big/*.es.jsonl"`.
 - Preguntas con inyección de instrucciones: el asistente se abstiene aunque la parte legítima sea respondible (seguro, pero poco útil).
