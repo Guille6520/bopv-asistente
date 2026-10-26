@@ -123,7 +123,6 @@ API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open
 - [x] 67 pruebas sin red ni claves, y CI en GitHub Actions
 - [x] Anexos en PDF indexables (opcional); medido: ganan los anexos y pierden algo las comparaciones
 - [ ] Resolver la competencia de los fragmentos de anexo y activar los PDFs por defecto
-- [ ] Revisión humana de las 195 preguntas de generalización, las 13 de anexos, las 99 ciudadanas y las 11 de robustez
 - [ ] Demo pública desplegada
 - [ ] Un segundo proveedor de LLM (hoy solo NVIDIA, sin plan B si cambia su capa gratuita)
 
@@ -131,6 +130,7 @@ API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open
 
 - Solo castellano y solo Euskadi; el euskera se descartó porque los modelos gratuitos lo manejan mal.
 - Las preguntas de evaluación las generó una IA a partir del propio corpus, así que se parecen a los textos más que las de un usuario real.
+- **Solo las 50 preguntas de `questions.jsonl` están validadas a mano por una persona.** Las 195 de generalización y las 13 de anexos las comprobó solo código y un revisor automático (`auto_verified`); las 99 ciudadanas las redactó una IA y las aprobó el propietario sin contrastarlas una a una con el texto oficial (`owner_approved`); las 11 de robustez no tienen ninguna revisión. No hay revisión humana prevista de esas baterías, así que sus cifras son orientativas y el informe de cada una lo dice.
 - Los anexos que solo existen como PDF no se leen por defecto: en el corpus de tres meses, 168 de 534 disposiciones (31 %) remiten a algún PDF y 36 (7 %) son sobre todo PDF. Se pueden indexar (`python -m bopv_assistant.pdfs`, ver arriba), pero hoy eso mejora las preguntas de anexos y empeora algo las comparaciones entre disposiciones. Las preguntas sobre listas de adjudicatarios, puntuaciones o tablas suelen acabar en «No lo encuentro» si no se activan.
 - No se valida la vigencia de una norma (si fue derogada o modificada después).
 - Cuando un modelo se equivoca de entidad o de firmante pero la cita es literal, puede colarse (ejemplos en `data/eval/generalizacion.report.md`).
