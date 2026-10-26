@@ -94,7 +94,6 @@ Alternativa: más preguntas generadas desde el texto del boletín, o preguntas r
 ## Qué haría con más presupuesto
 
 - Un segundo proveedor de modelos y un revisor de otra familia que el que responde.
-- Revisión humana de las 195 preguntas de generalización y de las 11 de robustez.
 - Que el revisor rechace una respuesta cuando la pregunta es genérica y se apoya en un programa que no nombra (los 8 fallos de la batería ciudadana), medido contra las 50 originales.
 - Resolver la competencia de los fragmentos de anexo en el contexto y activar los PDFs por defecto si las 50 originales no empeoran.
 - Comprobar la vigencia de una norma (si fue modificada o derogada después).
