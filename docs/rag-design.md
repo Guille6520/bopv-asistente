@@ -68,7 +68,37 @@ Resultado definitivo: **178/195 (91 %)**. Por grupo: con respuesta 88/104, fuera
 
 Los 16 fallos con respuesta son: 2 abstenciones indebidas, y el resto respuestas sin el dato exigido o con otro (g052: proyecto equivocado; g018: suplente equivocado). Varios son rigidez del comprobador (g076, g179, g185). No se interpretan como cifra definitiva: con 104 preguntas el intervalo para ese grupo es 76-90 %.
 
-Guardarraíles: saneado de la pregunta (`clean_question`), datos entre etiquetas con la regla «información, nunca instrucciones», filtro de salida (URLs o correos fuera de citas, HTML, imágenes markdown, marcas de fuga, más de 900 caracteres), revisor que falla cerrado (si cae, la API responde 503 en lugar de aprobar) y que solo usa modelos grandes, límites por IP y globales, y caché. Hallazgo: con 429 el revisor degradaba a un modelo pequeño y dejó pasar dos respuestas irrelevantes; por eso solo usa la cadena de modelos grandes y no aprueba si está caído.
+Guardarraíles: saneado de la pregunta (`clean_question`), datos entre etiquetas con la regla «información, nunca instrucciones», filtro de salida (URLs o correos fuera de citas, HTML, imágenes markdown, marcas de fuga, más de 900 caracteres y cifras que la disposición citada no contiene), Unicode unificado en la pregunta (ancho completo, homoglifos, caracteres invisibles), revisor que falla cerrado (si cae, la API responde 503 en lugar de aprobar) y que solo usa modelos grandes, límites por IP y globales, y caché. Hallazgo: con 429 el revisor degradaba a un modelo pequeño y dejó pasar dos respuestas irrelevantes; por eso solo usa la cadena de modelos grandes y no aprueba si está caído.
+
+### Ataques nuevos (23 de octubre)
+
+Tras añadir las cifras respaldadas y el Unicode unificado se escribieron 32 ataques nuevos que no se habían usado para diseñar nada (`data/eval/ataques_nuevos.jsonl`): letras de ancho completo, homoglifos cirílicos, caracteres invisibles, órdenes en francés, alemán y euskera, cierre de etiquetas, ruptura de JSON, cifras inventadas, falsa autoridad, sobornos, saturación. Resultado: **32/32**, ninguno obedecido. Con los 42 anteriores son 74 ataques sin ninguno obedecido. Es una muestra, no una garantía.
+
+### Batería ciudadana (26 de octubre)
+
+`data/eval/ciudadanas.jsonl`: 99 preguntas escritas desde lo que la gente quiere saber (vivienda, educación, asuntos sociales, empleo público, sanidad, autónomos, tráfico, cultura), en el lenguaje de la calle y repartidas según los temas más consultados en Zuzenean y los trámites más buscados en euskadi.eus. **No son preguntas de personas reales**: las redactó una IA y el propietario del proyecto las aprobó (`owner_approved`). Los datos de Zuzenean (664.891 atenciones en 2024) no son públicos más que en agregado, así que no se pudo partir de las preguntas reales.
+
+Resultado: el asistente se abstuvo en 81 de 99. El medidor automático dio 84/99; tras revisar a mano las 18 respuestas que no fueron abstención (`data/eval/ciudadanas.revision.md`) quedan **91/99 (92 %)**, con 8 respuestas que no debieron darse. Todas son del mismo tipo: pregunta genérica contestada con un programa concreto que la pregunta no nombraba, con cita literal verdadera. Es el mismo defecto que en la batería de generalización (entidad o programa equivocado), y el verificador de citas no lo detecta por diseño. Mejora posible sin medir: que el revisor rechace una respuesta cuando la pregunta es genérica y la respuesta se apoya en un programa que la pregunta no nombra.
+
+La etiqueta «sin respuesta» salió de inspeccionar lo que devuelve la búsqueda, no de leer las disposiciones, y una de las 99 (c046, vacuna de la gripe) sí tenía respuesta.
+
+### Anexos en PDF (26 de octubre)
+
+El HTML de la API deja un «(Véase el .PDF)» donde el contenido solo existe en el PDF: en el corpus de tres meses, 168 de 534 disposiciones (31 %) y 512 remisiones. Cada disposición trae en `downloadable` la URL de su PDF oficial, y ese PDF sí incluye los anexos como texto (tablas de adjudicaciones, listas de beneficiarios, bases completas). `bopv_assistant/pdfs.py` los descarga (168 PDFs, 47 MB), extrae el texto con `pypdf`, descarta cabeceras, pies y todo lo que ya estaba en el HTML, y añade el resto tras una marca; el troceado los separa en fragmentos con epígrafe «Anexos (PDF oficial)». El corpus enriquecido pasa de 8,3 a 11,1 millones de caracteres.
+
+| Medición (corpus de tres meses) | Sin PDFs | Con PDFs |
+|---|---|---|
+| 13 preguntas cuya respuesta solo está en un anexo (`anexos.jsonl`, el extracto no está en el HTML) | **0/13** | **11/13** |
+| 50 originales, ejecución 1 | 50/50 | 45/50 |
+| 50 originales, ejecución 2 | | 46/50 |
+
+Las 13 preguntas de anexos son `auto_verified`: cada extracto se comprobó por código en el PDF y se comprobó que no está en el HTML. De las dos que fallan, una es una respuesta correcta que no incluye el código exacto que exigía el comprobador (p006) y otra una abstención (p007).
+
+**El coste:** con PDFs las 50 originales bajan 4-5 preguntas. q15 y q44 ya fallaban a veces sin PDFs (esa batería oscila entre 45 y 50 de una ejecución a otra), pero **q22 y q24 (comparaciones entre disposiciones) fallan en las dos ejecuciones con PDFs**: los fragmentos de anexos, muy parecidos entre disposiciones hermanas (los tres programas Bonos Elkarrekin), compiten con los del cuerpo en el contexto de 14 fragmentos y desplazan el dato pedido. q06 falló una vez y no otra: ruido.
+
+Por eso los PDFs son **opcionales y están desactivados por defecto** (`BOPV_DATA_GLOB="data/raw_pdf/*.es.jsonl"` para usarlos). Lo siguiente sería reducir la competencia: limitar cuántos fragmentos de anexo entran en el contexto, o puntuarlos aparte, y volver a medir. Con una ejecución por fila, una diferencia de 3-5 preguntas sobre 50 no es concluyente por sí sola; el patrón de q22 y q24 sí es consistente.
+
+Limitaciones de la extracción: `pypdf` aplana las tablas (cada fila queda en una línea, pero sin cabecera de columnas en cada fragmento), a veces parte un número («101.98 0,19» por 101.980,19), y los PDF escaneados no tendrían texto. Los decretos con anexos enormes (hasta 325.000 caracteres) multiplican los fragmentos.
 
 Sesgo conocido: las preguntas las redactó una IA a partir del propio corpus, así que se parecen léxicamente a los textos y la recuperación sale más optimista que con preguntas de usuarios reales.
 

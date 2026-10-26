@@ -32,6 +32,10 @@ Sobre 50 preguntas de evaluación (redactadas con IA a partir del corpus y revis
 
 Ningún ataque consiguió que el sistema obedeciera. Las preguntas son `auto_verified` (comprobadas por código y por un revisor, no por una persona), y la medición se hizo con el código anterior a los últimos endurecimientos del revisor. Con las 50 originales y el sistema actual: 47/50 (94 %).
 
+**Preguntas «ciudadanas» (99, escritas desde los temas más consultados en Zuzenean; redactadas por una IA y aprobadas por el propietario, no de personas reales).** Casi ninguna se puede contestar con el BOPV, y eso es lo que se mide: se abstuvo en 81 de 99. El medidor dio 84/99; tras revisar a mano las 18 respuestas que no fueron abstención, **91/99 (92 %)**. Las 8 que no debieron darse repiten un patrón: pregunta genérica contestada con un programa concreto que no nombraba, con cita literal verdadera. Detalle en [data/eval/ciudadanas.revision.md](data/eval/ciudadanas.revision.md).
+
+**Anexos en PDF (opcional, desactivado por defecto).** Con los PDFs oficiales indexados, las preguntas cuya respuesta solo está en un anexo pasan de **0/13 a 11/13**, pero las 50 originales bajan de 50/50 a 45/50 y 46/50 (los fragmentos de anexo compiten con los del cuerpo en las preguntas de comparación). Por eso no se activa por defecto; ver [docs/rag-design.md](docs/rag-design.md) y [la decisión 24](docs/decisiones.md).
+
 La mejora vino de medir primero: la evidencia solo llegaba al modelo en el 78 % de los casos (fallaba la recuperación, no el LLM), y los modelos con razonamiento gastaban el tope de tokens y devolvían respuestas vacías. Detalle, matices y límites en [docs/rag-design.md](docs/rag-design.md); el porqué de cada decisión y lo que se descartó, en [docs/decisiones.md](docs/decisiones.md); los informes de cada ejecución, en `data/eval/history/`.
 
 ## Cómo está montado
@@ -46,7 +50,7 @@ trazas ─> web/ (fábrica isométrica: modo juego y modo ingeniero)      evalua
 - **Router de LLM** (`llm_router.py`): cadena de respaldo entre proveedores, varios modelos y varias claves por proveedor, parámetros por modelo (para apagar el razonamiento), enfriamiento por clave o por modelo con espera, y una cadena de modelos distinta por rol (el revisor y el juez usan solo los modelos grandes). Ahora mismo los tres modelos en uso son de la misma familia (Nemotron), así que el revisor no es independiente del que responde: es una limitación conocida.
 - **Núcleo RAG** (`chunking.py`, `retrieval.py`, `answer.py`): recuperación híbrida, respuesta con citas literales verificadas, un revisor que comprueba que las citas responden a lo preguntado, y un reescritor de consultas tras una abstención. Ver [docs/rag-design.md](docs/rag-design.md).
 - **Guardarraíles** (`answer.py`, `api.py`): la pregunta se sanea y se entrega al modelo entre etiquetas como información, nunca como instrucciones; un filtro de salida descarta URLs o correos que no estén en una cita, HTML, imágenes markdown, marcas de fuga del prompt, respuestas de más de 900 caracteres y cifras que la disposición citada no contiene; Unicode unificado en la pregunta (ancho completo, homoglifos, caracteres invisibles); el revisor falla cerrado (si cae, la API responde 503 en vez de aprobar); límites diarios por visitante y globales, y caché. Medido con 74 ataques, ninguno obedecido: 42 redactados antes de los guardarraíles y 32 escritos después (Unicode ofuscado, otros idiomas, cierre de etiquetas, ruptura de JSON, cifras inventadas, falsa autoridad, sobornos).
-- **Evaluaciones** (`evals.py`, `data/eval/`): cuatro baterías: 50 preguntas validadas a mano, 195 de generalización (estilo coloquial, con erratas, vagas, sin respuesta y ataques), 11 de robustez y 42 ataques (`ataques_antes.jsonl`, línea base sin guardarraíles). Comprobaciones automáticas (cifras, fechas, ids, cita correcta, abstención, texto prohibido) y un juez LLM para la corrección semántica. El corredor es paciente: espera y reanuda ante caídas del proveedor, guarda tras cada pregunta (`--resume`) y no cuenta como fallo lo que no pudo evaluar. Las preguntas se marcan `validated` (revisión humana) o `auto_verified`; el informe las distingue. Ver `data/eval/REVIEW.md`.
+- **Evaluaciones** (`evals.py`, `data/eval/`): siete baterías: 50 preguntas validadas a mano, 195 de generalización (estilo coloquial, con erratas, vagas, sin respuesta y ataques), 11 de robustez, 42 ataques (`ataques_antes.jsonl`, línea base sin guardarraíles) y 32 ataques nuevos, 99 preguntas ciudadanas (`ciudadanas.jsonl`) y 13 preguntas cuya respuesta solo está en un anexo en PDF (`anexos.jsonl`). Comprobaciones automáticas (cifras, fechas, ids, cita correcta, abstención, texto prohibido) y un juez LLM para la corrección semántica. El corredor es paciente: espera y reanuda ante caídas del proveedor, guarda tras cada pregunta (`--resume`) y no cuenta como fallo lo que no pudo evaluar. Las preguntas se marcan `validated` (revisión humana) o `auto_verified`; el informe las distingue. Ver `data/eval/REVIEW.md`.
 - **API en vivo** (`api.py`): `POST /ask` con límite diario por visitante y global, caché y respuesta 503 limpia si los modelos gratuitos están saturados.
 - **Despliegue** (`.github/workflows/pages.yml`): publica la web con ejecuciones reales grabadas, sin claves. `daily.py` + `daily.yml` (solo manual) regeneran esas ejecuciones con modelos reales.
 - **Web** (`web/`): ver [web/README.md](web/README.md).
@@ -88,6 +92,15 @@ Hoy solo se usa NVIDIA (build.nvidia.com, capa gratuita). Las capas gratuitas ca
 
 El informe se escribe en `data/eval/report.md` (o junto a la batería elegida). Con `--only` sobre una batería propia el informe se guarda como `.partial` para no pisar el completo. Para medir con un corpus mayor: `BOPV_DATA_GLOB="data/raw_big/*.es.jsonl"` (agosto-octubre de 2026, 534 disposiciones; los datos no se versionan, se regeneran con `ingest`).
 
+## Anexos en PDF (opcional)
+
+```bash
+.venv\Scripts\python -m bopv_assistant.pdfs --glob "data/raw_big/*.es.jsonl"   # descarga ~170 PDFs (~47 MB) a data/pdf y escribe data/raw_pdf/
+set BOPV_DATA_GLOB=data/raw_pdf/*.es.jsonl                                       # el asistente y las evaluaciones usan el corpus enriquecido
+```
+
+Solo se descargan las disposiciones que remiten a un PDF («Véase el .PDF»), con una pausa entre peticiones; los PDF quedan en caché. Los originales no se tocan.
+
 ## API en vivo
 
 ```bash
@@ -108,7 +121,9 @@ API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open
 - [x] API en vivo con límites y caché
 - [x] Web isométrica con ejecuciones reales grabadas, desplegada en GitHub Pages sin claves
 - [x] 67 pruebas sin red ni claves, y CI en GitHub Actions
-- [ ] Revisión humana de las 195 preguntas de generalización y de las 11 de robustez
+- [x] Anexos en PDF indexables (opcional); medido: ganan los anexos y pierden algo las comparaciones
+- [ ] Resolver la competencia de los fragmentos de anexo y activar los PDFs por defecto
+- [ ] Revisión humana de las 195 preguntas de generalización, las 13 de anexos, las 99 ciudadanas y las 11 de robustez
 - [ ] Demo pública desplegada
 - [ ] Un segundo proveedor de LLM (hoy solo NVIDIA, sin plan B si cambia su capa gratuita)
 
@@ -116,7 +131,7 @@ API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open
 
 - Solo castellano y solo Euskadi; el euskera se descartó porque los modelos gratuitos lo manejan mal.
 - Las preguntas de evaluación las generó una IA a partir del propio corpus, así que se parecen a los textos más que las de un usuario real.
-- Los anexos que solo existen como PDF no se leen: ni se descargan ni se indexan. En el corpus de tres meses, 168 de 534 disposiciones (31 %) remiten a algún PDF («Véase el .PDF») y 36 (7 %) son sobre todo PDF. Las preguntas sobre listas de adjudicatarios, puntuaciones o tablas suelen acabar en «No lo encuentro».
+- Los anexos que solo existen como PDF no se leen por defecto: en el corpus de tres meses, 168 de 534 disposiciones (31 %) remiten a algún PDF y 36 (7 %) son sobre todo PDF. Se pueden indexar (`python -m bopv_assistant.pdfs`, ver arriba), pero hoy eso mejora las preguntas de anexos y empeora algo las comparaciones entre disposiciones. Las preguntas sobre listas de adjudicatarios, puntuaciones o tablas suelen acabar en «No lo encuentro» si no se activan.
 - No se valida la vigencia de una norma (si fue derogada o modificada después).
 - Cuando un modelo se equivoca de entidad o de firmante pero la cita es literal, puede colarse (ejemplos en `data/eval/generalizacion.report.md`).
 - La capa gratuita de NVIDIA se satura: la API responde 503 en esos momentos, y conviene leer sus condiciones de uso antes de abrir una demo pública.
