@@ -1,0 +1,13 @@
+{"question_id": "p001", "correct": true, "citation_ok": true, "abstained": false, "judge": null, "notes": "", "answer": "20.000 euros", "cited": ["2026/09/3825"]}
+{"question_id": "p002", "correct": true, "citation_ok": true, "abstained": false, "judge": null, "notes": "", "answer": "5.000 euros", "cited": ["2026/09/3825"]}
+{"question_id": "p003", "correct": true, "citation_ok": true, "abstained": false, "judge": null, "notes": "", "answer": "190.000 euros", "cited": ["2026/08/3742"]}
+{"question_id": "p004", "correct": true, "citation_ok": true, "abstained": false, "judge": null, "notes": "", "answer": "75,0000", "cited": ["2026/08/3509"]}
+{"question_id": "p005", "correct": true, "citation_ok": true, "abstained": false, "judge": null, "notes": "", "answer": "92 puntos", "cited": ["2026/08/3570"]}
+{"question_id": "p006", "correct": false, "citation_ok": true, "abstained": false, "judge": null, "notes": "faltan en la respuesta: 130220/4", "answer": "Puesto adjudicado: SCT TI Social", "cited": ["2026/08/3570"]}
+{"question_id": "p007", "correct": false, "citation_ok": false, "abstained": true, "judge": null, "notes": "se abstuvo en una pregunta con respuesta en el corpus", "answer": "No lo encuentro en las disposiciones del BOPV de las que dispongo.", "cited": []}
+{"question_id": "p008", "correct": true, "citation_ok": true, "abstained": false, "judge": null, "notes": "", "answer": "Leartiker, S. Coop.", "cited": ["2026/10/4316"]}
+{"question_id": "p009", "correct": true, "citation_ok": true, "abstained": false, "judge": null, "notes": "", "answer": "El proyecto sobre sumideros de carbono azul de la costa del País Vasco obtuvo una puntuación total de 91,0 en las ayudas predoctorales del Programa Ikertalent.", "cited": ["2026/10/4316"]}
+{"question_id": "p010", "correct": true, "citation_ok": true, "abstained": false, "judge": null, "notes": "", "answer": "91,5", "cited": ["2026/10/4316"]}
+{"question_id": "p011", "correct": true, "citation_ok": true, "abstained": false, "judge": null, "notes": "", "answer": "15.269,00", "cited": ["2026/08/3744"]}
+{"question_id": "p012", "correct": true, "citation_ok": true, "abstained": false, "judge": null, "notes": "", "answer": "29.000,00 euros", "cited": ["2026/08/3744"]}
+{"question_id": "p013", "correct": true, "citation_ok": true, "abstained": false, "judge": null, "notes": "", "answer": "11.150,00", "cited": ["2026/08/3744"]}

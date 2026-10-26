@@ -51,7 +51,7 @@ Repetir las evaluaciones (unos 8 minutos con modelos reales):
 ## Lo que depende de ti
 
 1. Las claves antiguas de NVIDIA ya están revocadas. Pon las vigentes en `NVIDIA_API_KEYS` de `.env` y borra `.env.bak`, que guarda las anteriores.
-2. **Revisa a mano las preguntas de `generalizacion.jsonl` (195) y `stress.jsonl` (11)** (`data/eval/REVIEW.md`): las 50 de `questions.jsonl` ya están validadas, pero las demás siguen como `auto_verified` o pendientes y sus cifras se presentan como tales.
+2. **Revisa a mano las preguntas de `generalizacion.jsonl` (195), `anexos.jsonl` (13), `ciudadanas.jsonl` (99) y `stress.jsonl` (11)** (`data/eval/REVIEW.md`): las 50 de `questions.jsonl` ya están validadas, pero las demás siguen como `auto_verified` o pendientes y sus cifras se presentan como tales.
 3. **Lee las *API Trial Terms* de NVIDIA** antes de publicar un demo con ellas: el servicio es de prueba y no se sabe si una demo pública de portafolio entra.
 4. Con el repositorio ya creado, activa Pages con «GitHub Actions» (`docs/DEPLOY.md`). El secreto `NVIDIA_API_KEYS` solo hace falta para la ejecución manual con modelos reales.
 
@@ -65,5 +65,7 @@ Repetir las evaluaciones (unos 8 minutos con modelos reales):
 
 ## Siguientes pasos razonables
 
+- **Anexos en PDF:** limitar cuántos fragmentos de anexo entran en el contexto (o puntuarlos aparte) y repetir las 50 originales; si no bajan, activar `data/raw_pdf` por defecto. Ver `docs/rag-design.md`, apartado «Anexos en PDF».
+- **Revisor y preguntas genéricas:** que rechace una respuesta cuando la pregunta no nombra el programa en que se apoya; medirlo contra `ciudadanas.jsonl` y las 50 originales.
 - Ampliar el corpus a varios meses y medir cuánto cae la recuperación.
 - Un reranker local (fastembed tiene cross-encoders) para subir la evidencia en contexto sin pasar más fragmentos.

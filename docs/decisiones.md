@@ -8,7 +8,7 @@ Cada entrada dice lo que hay, la alternativa que no se tomó, el motivo y la evi
 Alternativa: toda España y euskera. Motivo: abarcar toda España multiplica la ingesta y la evaluación sin cambiar lo que demuestra el proyecto. El euskera se descartó porque los modelos gratuitos lo manejaban mal. Evidencia: ninguna medición propia; es una decisión de alcance tomada al ver los primeros resultados.
 
 **2. API abierta de Open Data Euskadi, sin clave ni scraping.**
-Alternativa: descargar y procesar los PDF. Motivo: la API entrega el texto de cada disposición (HTML que la ingesta limpia) con un identificador estable (`2026/09/3754`), que es lo que permite citar. Los anexos que solo existen como PDF quedan fuera: en el corpus de tres meses, 168 de 534 disposiciones (31 %) remiten a algún PDF y 36 (7 %) son sobre todo PDF. Es una pérdida de cobertura real, no una decisión de calidad: la API da la URL del PDF oficial (campo `downloadable`), que la ingesta no guarda; falta comprobar si ese PDF incluye los anexos. Las preguntas de evaluación evitan esos casos.
+Alternativa: descargar y procesar los PDF. Motivo: la API entrega el texto de cada disposición (HTML que la ingesta limpia) con un identificador estable (`2026/09/3754`), que es lo que permite citar. Los anexos que solo existen como PDF no se leen por defecto: en el corpus de tres meses, 168 de 534 disposiciones (31 %) remiten a algún PDF y 36 (7 %) son sobre todo PDF. Es una pérdida de cobertura real, no una decisión de calidad. Se probó a leerlos y es opcional: ver la decisión 24.
 
 ## Recuperación
 
@@ -85,9 +85,17 @@ Motivo: el cupo gratuito es finito y público; sin límites, una persona podría
 **23. Pruebas sin red ni claves (proveedores simulados) y CI en GitHub Actions.**
 Motivo: cualquiera puede clonar y ejecutar `pytest` sin una clave. Las pruebas cubren el router, la verificación de citas, los guardarraíles, el corredor de evaluaciones y la API.
 
+**24. Los anexos en PDF son opcionales y no se activan por defecto.**
+Alternativa: indexarlos siempre, o seguir ignorándolos. Motivo: la API da la URL del PDF oficial de cada disposición (campo `downloadable`) y ese PDF incluye los anexos como texto, así que la información existe y se puede leer. `pdfs.py` los descarga, extrae el texto con `pypdf` (Python puro, sin programas aparte), se queda solo con lo que el HTML no trae y lo indexa como fragmentos propios. Evidencia: sobre 13 preguntas cuya respuesta solo está en un anexo, el asistente pasa de 0 a 11 aciertos. Pero las 50 originales bajan de 50/50 a 45/50 y 46/50 en dos ejecuciones: los fragmentos de anexos, muy parecidos entre disposiciones hermanas, compiten con los del cuerpo y desplazan el dato en las preguntas de comparación (q22 y q24 fallan en las dos). Un cambio que gana cobertura y pierde precisión en lo que ya funcionaba no se activa sin resolver la competencia (limitar los fragmentos de anexo en el contexto, o puntuarlos aparte) y volver a medir. Se activa con `BOPV_DATA_GLOB="data/raw_pdf/*.es.jsonl"`.
+
+**25. Una batería «ciudadana» de preguntas que casi nunca se pueden contestar.**
+Alternativa: más preguntas generadas desde el texto del boletín, o preguntas reales de un servicio de atención. Motivo: las generadas desde el texto se parecen a los documentos y hacen subir la nota; lo que ve una persona real es lo contrario, preguntas genéricas sobre trámites que el BOPV no contesta. Las preguntas reales de Zuzenean no son públicas (solo hay totales por tema), así que la batería (`ciudadanas.jsonl`, 99 preguntas) se escribió desde los temas más consultados, y se etiqueta como redactada por IA y aprobada por el propietario, no como «de personas reales». Evidencia: se abstuvo en 81 de 99; tras revisar a mano las 18 respuestas, 8 no debieron darse, siempre con el mismo patrón (pregunta genérica contestada con un programa concreto que no nombraba). Es el defecto que más queda por cerrar.
+
 ## Qué haría con más presupuesto
 
 - Un segundo proveedor de modelos y un revisor de otra familia que el que responde.
 - Revisión humana de las 195 preguntas de generalización y de las 11 de robustez.
+- Que el revisor rechace una respuesta cuando la pregunta es genérica y se apoya en un programa que no nombra (los 8 fallos de la batería ciudadana), medido contra las 50 originales.
+- Resolver la competencia de los fragmentos de anexo en el contexto y activar los PDFs por defecto si las 50 originales no empeoran.
 - Comprobar la vigencia de una norma (si fue modificada o derogada después).
 - Un índice persistente y una ingesta incremental para años de boletines, y volver a medir con ese corpus.

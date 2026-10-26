@@ -13,3 +13,4 @@ data/eval/last_stress.log
 data/eval/last_attacks*.log
 data/eval/last_gen.log
 data/eval/*.partial.*
+data/eval/last_*.log

@@ -1,6 +1,6 @@
 # Cómo revisar las preguntas de evaluación
 
-Las 50 preguntas de `questions.jsonl` las redactó una IA a partir del corpus de septiembre de 2026 (`data/raw/2026-09.es.jsonl`). Las 50 están ya en `status: "validated"` (revisadas por una persona). Siguen sin revisión humana las 11 de `stress.jsonl` (`pending_human_review`) y las 195 de `generalizacion.jsonl` (`auto_verified`: comprobadas por código y por un revisor): sus cifras se presentan como tales.
+Las 50 preguntas de `questions.jsonl` las redactó una IA a partir del corpus de septiembre de 2026 (`data/raw/2026-09.es.jsonl`). Las 50 están ya en `status: "validated"` (revisadas por una persona). Siguen sin revisión humana las 11 de `stress.jsonl` (`pending_human_review`), las 195 de `generalizacion.jsonl` y las 13 de `anexos.jsonl` (`auto_verified`: comprobadas por código y por un revisor) y las 99 de `ciudadanas.jsonl` (`owner_approved`: redactadas por una IA y aprobadas por el propietario sin contrastarlas una a una con el texto oficial; sus 18 respuestas que no fueron abstención las revisó a mano quien escribió el informe, ver `ciudadanas.revision.md`). Sus cifras se presentan como tales.
 
 Esta revisión es la parte que da valor a la evaluación. Si las preguntas o las respuestas de referencia tienen errores, el informe mide el error de la IA que las escribió y no la calidad del asistente.
 
