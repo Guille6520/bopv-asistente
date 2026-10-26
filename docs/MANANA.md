@@ -51,12 +51,12 @@ Repetir las evaluaciones (unos 8 minutos con modelos reales):
 ## Lo que depende de ti
 
 1. Las claves antiguas de NVIDIA ya están revocadas. Pon las vigentes en `NVIDIA_API_KEYS` de `.env` y borra `.env.bak`, que guarda las anteriores.
-2. **Revisa a mano las preguntas de `generalizacion.jsonl` (195), `anexos.jsonl` (13), `ciudadanas.jsonl` (99) y `stress.jsonl` (11)** (`data/eval/REVIEW.md`): las 50 de `questions.jsonl` ya están validadas, pero las demás siguen como `auto_verified` o pendientes y sus cifras se presentan como tales.
-3. **Lee las *API Trial Terms* de NVIDIA** antes de publicar un demo con ellas: el servicio es de prueba y no se sabe si una demo pública de portafolio entra.
-4. Con el repositorio ya creado, activa Pages con «GitHub Actions» (`docs/DEPLOY.md`). El secreto `NVIDIA_API_KEYS` solo hace falta para la ejecución manual con modelos reales.
+2. **Lee las *API Trial Terms* de NVIDIA** antes de publicar un demo con ellas: el servicio es de prueba y no se sabe si una demo pública de portafolio entra.
+3. El repositorio y GitHub Pages («GitHub Actions») ya están configurados y la web se publica sola con las ejecuciones grabadas. El secreto `NVIDIA_API_KEYS` solo hace falta para la ejecución manual con modelos reales (`docs/DEPLOY.md`).
 
 ## Límites conocidos
 
+- Solo las 50 preguntas de `questions.jsonl` están validadas a mano. Las 195 de generalización y las 13 de anexos son `auto_verified`, las 99 ciudadanas `owner_approved` y las 11 de robustez no tienen revisión; no hay revisión humana prevista, así que esas cifras son orientativas.
 - Los modelos no son deterministas: la versión final dio 49, 49, 47 y 47 de 50 en cuatro ejecuciones. Diferencias de un par de puntos entre versiones no son significativas.
 - Las preguntas de evaluación salen del propio corpus: se parecen léxicamente a los textos y la recuperación sale optimista.
 - El corpus por defecto es solo septiembre de 2026 (166 disposiciones, ~3.800 fragmentos). Con tres meses (534 disposiciones) la batería dio 94 %, sin degradación apreciable; con años de boletines habrá que reevaluar. Para probarlo: `BOPV_DATA_GLOB="data/raw_big/*.es.jsonl"`.
