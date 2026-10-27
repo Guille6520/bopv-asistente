@@ -52,7 +52,7 @@ Repetir las evaluaciones (unos 8 minutos con modelos reales):
 
 1. Las claves antiguas de NVIDIA ya están revocadas. Pon las vigentes en `NVIDIA_API_KEYS` de `.env` y borra `.env.bak`, que guarda las anteriores.
 2. **Lee las *API Trial Terms* de NVIDIA** antes de publicar un demo con ellas: el servicio es de prueba y no se sabe si una demo pública de portafolio entra.
-3. El repositorio y GitHub Pages («GitHub Actions») ya están configurados y la web se publica sola con las ejecuciones grabadas. El secreto `NVIDIA_API_KEYS` solo hace falta para la ejecución manual con modelos reales (`docs/DEPLOY.md`).
+3. El repositorio es privado a propósito, así que GitHub Pages (en el plan gratuito solo publica repositorios públicos) no sirve la web y su dirección da 404; la web se ejecuta en local. Si algún día el repositorio vuelve a ser público, `pages.yml` la publica sola con las ejecuciones grabadas. El secreto `NVIDIA_API_KEYS` solo hace falta para la ejecución manual con modelos reales (`docs/DEPLOY.md`).
 
 ## Límites conocidos
 
