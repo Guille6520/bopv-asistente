@@ -1,5 +1,7 @@
 # Despliegue (gratis)
 
+**El repositorio es privado y, en el plan gratuito de GitHub, Pages solo publica repositorios públicos: mientras siga privado este despliegue no está activo y la web se ejecuta en local (`cd web && npm run dev`).**
+
 Arquitectura: web estática en GitHub Pages + una API opcional para las preguntas en vivo. Si la API cae, la web sigue enseñando las ejecuciones guardadas. **No hay demo en vivo por defecto**: la web pública reproduce ejecuciones reales grabadas (`web/public/data/runs.recorded.json`) y no necesita claves.
 
 ```

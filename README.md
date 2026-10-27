@@ -4,7 +4,9 @@ Asistente de preguntas y respuestas sobre el Boletín Oficial del País Vasco (B
 
 Todo funciona con datos públicos y modelos gratuitos.
 
-**Ver:** [La Fábrica (web)](https://guille6520.github.io/bopv-asistente/) · [Resultados medidos](#resultados-medidos) · [Decisiones de diseño: qué se eligió y qué se descartó](docs/decisiones.md)
+**Ver:** [Resultados medidos](#resultados-medidos) · [Decisiones de diseño: qué se eligió y qué se descartó](docs/decisiones.md) · [La Fábrica (la web, en local)](web/README.md)
+
+**Este repositorio es privado a propósito.** No hay enlace público: el código, las evaluaciones y el vídeo se enseñan bajo petición. La web se ejecuta en local con `cd web && npm install && npm run dev`. En el plan gratuito de GitHub, Pages solo publica repositorios públicos, así que mientras sea privado el despliegue de `pages.yml` no está disponible.
 
 No hay demo en vivo a propósito: el cupo gratuito de los modelos se satura y no quiero que un visitante vea un error. La web reproduce ejecuciones reales grabadas (etiqueta «Ejecuciones reales grabadas»); su cuadro de pregunta responde con un ejemplo marcado como tal, salvo que se despliegue la API (`docs/DEPLOY.md`).
 
@@ -119,7 +121,7 @@ API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open
 - [x] Batería de 50 preguntas validadas a mano y runner con juez LLM
 - [x] Batería de 200 preguntas de generalización y 42 ataques; guardarraíles y revisor
 - [x] API en vivo con límites y caché
-- [x] Web isométrica con ejecuciones reales grabadas, desplegada en GitHub Pages sin claves
+- [x] Web isométrica con ejecuciones reales grabadas; se despliega en GitHub Pages sin claves cuando el repositorio es público
 - [x] 67 pruebas sin red ni claves, y CI en GitHub Actions
 - [x] Anexos en PDF indexables (opcional); medido: ganan los anexos y pierden algo las comparaciones
 - [ ] Resolver la competencia de los fragmentos de anexo y activar los PDFs por defecto
