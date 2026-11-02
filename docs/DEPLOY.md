@@ -5,7 +5,7 @@
 Arquitectura: web estática en GitHub Pages + una API opcional para las preguntas en vivo. Si la API cae, la web sigue enseñando las ejecuciones guardadas. **No hay demo en vivo por defecto**: la web pública reproduce ejecuciones reales grabadas (`web/public/data/runs.recorded.json`) y no necesita claves.
 
 ```
-pages.yml (en cada cambio de web/ en main, sin claves)
+pages.yml (solo manual, sin claves)
   └─ npm run build ──> GitHub Pages: replay de las ejecuciones grabadas (coste 0)
 
 daily.yml (solo manual, necesita el secreto NVIDIA_API_KEYS)
