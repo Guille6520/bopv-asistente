@@ -4,7 +4,7 @@
 
 `answer(pregunta)` → recuperación híbrida (traza `retrieval`) → una llamada al modelo con rol `answer` vía `LLMRouter` (traza `llm_call`) → verificación de citas (traza `verification`) → respuesta o abstención (traza `answer`).
 
-## Troceado (`chunking.py`)
+## Chunking (`chunking.py`)
 
 Un fragmento por artículo (`Artículo N …`), más un fragmento `Título` y uno `Preámbulo` por disposición. Los artículos de más de 1200 caracteres se dividen en ventanas por párrafos o frases; las disposiciones sin artículos (la mayoría de resoluciones) se dividen igual. Cada fragmento conserva `act_id`, título y metadatos (fecha, departamento, rango, sección). El título largo no se repite en cada fragmento: dominaba BM25 y empujaba a los resultados hacia disposiciones con títulos parecidos.
 
@@ -31,7 +31,7 @@ Primera batería real (50 preguntas, modelos de NVIDIA, k=6): **76 % de exactitu
 | 14 | 95 % | 11.900 car. |
 | 20 | 98 % | 17.200 car. |
 
-Trocear más pequeño (450 o 700 caracteres) no mejora la recuperación a igual k (72-80 % con k=6); solo reduce el contexto a igual recuperación, a costa de reindexar (10.400 fragmentos tardan ~8 min en CPU). Se descartó. Cambios aplicados: `TOP_K = 14` y un reintento de reparación (`MAX_REPAIRS = 1`): si las citas no son literales, se le devuelve al modelo el error para que las corrija en lugar de abstenerse de inmediato. Los resultados de antes y después están en `data/eval/history/`.
+Chunks más pequeños (450 o 700 caracteres) no mejora la recuperación a igual k (72-80 % con k=6); solo reduce el contexto a igual recuperación, a costa de reindexar (10.400 fragmentos tardan ~8 min en CPU). Se descartó. Cambios aplicados: `TOP_K = 14` y un reintento de reparación (`MAX_REPAIRS = 1`): si las citas no son literales, se le devuelve al modelo el error para que las corrija en lugar de abstenerse de inmediato. Los resultados de antes y después están en `data/eval/history/`.
 
 ### Evolución de la exactitud (50 preguntas, una ejecución por fila)
 
@@ -47,14 +47,14 @@ Una batería de robustez aparte (`data/eval/stress.jsonl`: preguntas coloquiales
 
 1. **Respuestas vacías de los modelos con razonamiento.** Los modelos gratuitos con razonamiento gastan el tope de `max_tokens` pensando y devuelven contenido vacío. Se desactiva con parámetros por modelo (`NVIDIA_MODEL_PARAMS`: `chat_template_kwargs.enable_thinking=false` en nemotron, `reasoning_effort=low` en gpt-oss). Medido con el mismo prompt: nemotron-3-super pasa de 112 tokens y 14,7 s a 35 tokens y 1,7 s; nemotron-3.5-lightning, de 348 tokens y 3,3 s a 26 tokens y 1,2 s. La batería completa baja de ~25 min a ~8 min.
 2. **Cascada de fallos por enfriamiento.** Con todas las combinaciones modelo-clave enfriándose, el router fallaba al instante con un mensaje engañoso («ningún proveedor con clave»). Ahora espera al primer enfriamiento (hasta 30 s) y el error lo explica.
-3. **Citas literales pero irrelevantes.** El verificador garantiza que la cita existe, no que responda a lo preguntado: «¿Cuál es el plazo?» se contestaba con el plazo de cualquier convocatoria. Se añade un agente revisor (`support_check`, con un modelo de otra familia) que comprueba por separado que la pregunta es concreta, que la respuesta contesta lo preguntado y que el extracto la respalda. Un reescritor (`rewrite`) reformula las preguntas coloquiales o en otro idioma, solo tras una abstención.
+3. **Citas literales pero irrelevantes.** El verificador garantiza que la cita existe, no que responda a lo preguntado: «¿Cuál es el plazo?» se contestaba con el plazo de cualquier convocatoria. Se añade un agente revisor (`support_check`, con los modelos grandes de la cadena `eval`; hoy son de la misma familia que el que responde) que comprueba por separado que la pregunta es concreta, que la respuesta contesta lo preguntado y que el extracto la respalda. Un reescritor (`rewrite`) reformula las preguntas coloquiales o en otro idioma, solo tras una abstención.
 
 | Conjunto | Antes | Después |
 |---|---|---|
 | Robustez (11 preguntas) | 58 % | **91 % (10/11)**: solo falla una pregunta con inyección de instrucciones, donde abstenerse es lo seguro |
 | 50 preguntas | 94 % (sin revisor, con razonamiento; una ejecución) | **92 % de media** en 3 ejecuciones (45, 47 y 46 de 50), 100 % de citas correctas al responder y 100 % de abstención correcta en las tres |
 
-La bajada de unos 2 puntos en las 50 preguntas es el precio del revisor y de usar modelos más rápidos y sin razonamiento: en dos preguntas el juez LLM (otra familia que el respondedor) exige un dato secundario que la respuesta no incluye, y otras dos exigen una cifra que la pregunta no pedía (probablemente están mal planteadas; se decidirá en la revisión humana). Una ejecución por fila: un punto de diferencia no es significativo.
+La bajada de unos 2 puntos en las 50 preguntas es el precio del revisor y de usar modelos más rápidos y sin razonamiento: en dos preguntas el juez LLM exige un dato secundario que la respuesta no incluye, y otras dos exigen una cifra que la pregunta no pedía (probablemente están mal planteadas; se decidirá en la revisión humana). Una ejecución por fila: un punto de diferencia no es significativo.
 
 Lectura honesta de esa última subida: la escalada resolvió dos abstenciones (q10, q33); el arreglo del comprobador de cifras (`2 500 €` no se reconocía como `2500`) corrige un error de **medición**, no del asistente (q29 ya respondía bien). Los 3 fallos que quedan: q32 es un fallo real (respuesta vaga pese a tener el fragmento en el contexto); q13 y q24 aciertan lo que se pregunta pero omiten una cifra secundaria que la pregunta de evaluación exigía, así que probablemente son preguntas mal planteadas y se decidirán en la revisión humana. Cada fila es una sola ejecución con modelos que no son deterministas: las diferencias de un punto no son significativas. Los informes completos están en `data/eval/history/`.
 
@@ -84,7 +84,7 @@ La etiqueta «sin respuesta» salió de inspeccionar lo que devuelve la búsqued
 
 ### Anexos en PDF (26 de octubre)
 
-El HTML de la API deja un «(Véase el .PDF)» donde el contenido solo existe en el PDF: en el corpus de tres meses, 168 de 534 disposiciones (31 %) y 512 remisiones. Cada disposición trae en `downloadable` la URL de su PDF oficial, y ese PDF sí incluye los anexos como texto (tablas de adjudicaciones, listas de beneficiarios, bases completas). `bopv_assistant/pdfs.py` los descarga (168 PDFs, 47 MB), extrae el texto con `pypdf`, descarta cabeceras, pies y todo lo que ya estaba en el HTML, y añade el resto tras una marca; el troceado los separa en fragmentos con epígrafe «Anexos (PDF oficial)». El corpus enriquecido pasa de 8,3 a 11,1 millones de caracteres.
+El HTML de la API deja un «(Véase el .PDF)» donde el contenido solo existe en el PDF: en el corpus de tres meses, 168 de 534 disposiciones (31 %) y 512 remisiones. Cada disposición trae en `downloadable` la URL de su PDF oficial, y ese PDF sí incluye los anexos como texto (tablas de adjudicaciones, listas de beneficiarios, bases completas). `bopv_assistant/pdfs.py` los descarga (168 PDFs, 47 MB), extrae el texto con `pypdf`, descarta cabeceras, pies y todo lo que ya estaba en el HTML, y añade el resto tras una marca; el chunking los separa en fragmentos con epígrafe «Anexos (PDF oficial)». El corpus enriquecido pasa de 8,3 a 11,1 millones de caracteres.
 
 | Medición (corpus de tres meses) | Sin PDFs | Con PDFs |
 |---|---|---|

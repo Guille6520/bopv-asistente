@@ -12,7 +12,7 @@ Alternativa: descargar y procesar los PDF. Motivo: la API entrega el texto de ca
 
 ## Recuperación
 
-**3. Troceado por artículos con tope de 1200 caracteres.**
+**3. Chunking por artículos con tope de 1200 caracteres.**
 Alternativa: trozos de tamaño fijo más pequeños (450 o 700). Motivo: el artículo es la unidad que cita una persona. Evidencia: con 450 o 700 caracteres la recuperación no mejoraba a igual k (72-80 % frente a 78 %); solo bajaba el contexto, a cambio de reindexar. Se descartó.
 
 **4. Búsqueda híbrida: BM25 propio más embeddings, fusionados con RRF (k=60).**
@@ -38,7 +38,7 @@ Alternativa: abstenerse a la primera o reintentar varias veces. Motivo: si la ci
 **10. Razonamiento apagado por defecto.**
 Alternativa: dejarlo activo. Motivo: los modelos gratuitos gastaban el tope de tokens pensando y devolvían respuestas vacías. Evidencia: con el mismo prompt, nemotron-3-super pasa de 112 tokens y 14,7 s a 35 tokens y 1,7 s; la batería completa baja de unos 25 a unos 8 minutos.
 
-**11. Un revisor independiente comprueba tres cosas: pregunta concreta, respuesta que contesta lo preguntado y extracto que la respalda.**
+**11. Un revisor separado comprueba tres cosas: pregunta concreta, respuesta que contesta lo preguntado y extracto que la respalda.**
 Alternativa: confiar en el verificador de citas. Motivo: la cita puede ser literal pero irrelevante («¿cuál es el plazo?» se contestaba con el plazo de cualquier convocatoria). Evidencia: la batería de robustez pasó del 58 % al 91 % con este cambio y los dos anteriores (razonamiento apagado y espera ante enfriamientos). Limitación honesta: hoy los tres modelos son de la misma familia, así que el revisor no es independiente de quien responde.
 
 **12. El revisor falla cerrado y solo usa los modelos grandes.**
