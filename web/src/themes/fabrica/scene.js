@@ -3,19 +3,18 @@
 // Reproduce los eventos de una ejecución: el expediente viaja por la cinta, se detiene en la máquina del
 // agente que actúa y esta muestra el estado del evento. Una abstención cae como un sello de caucho.
 import { Application, Container, Graphics, Text } from 'pixi.js';
-import { AGENTS, agentOf } from './data.js';
+import { AGENTS, agentOf } from '../../core/data.js';
 import { CREW } from './crew.js';
+import { PALETTE, STATE, stateLabel } from './states.js';
+import { extraOf, docLabel, resultState } from '../../core/semantics.js';
+import { lerp, flat, ease, hatch, makePlaque, counterScale } from '../../gfx/util.js';
 
 const TW = 76, TH = 38;
 const iso = (gx, gy, z = 0) => ({ x: ((gx - gy) * TW) / 2, y: ((gx + gy) * TH) / 2 - z });
 const MONO = '"Courier Prime", "Courier New", monospace';
 const TYPE = '"Special Elite", "Courier New", monospace';
 
-// Paleta: papel + dos tintas (+ negro de imprenta para el trazo). Ver README para cambiarla.
-export const PALETTE = {
-  paper: 0xefe6d2, cream: 0xf8f2e2, ink: 0x231f1a,
-  rust: 0xa63a22, rustL: 0xe4aa90, green: 0x1f4d3f, greenL: 0x9bb8a8, manila: 0xe9d3a2,
-};
+export { PALETTE, STATE, stateLabel };
 const C = PALETTE;
 const INKS = { rust: [C.rust, C.rustL], green: [C.green, C.greenL] };
 const TINT = { ingestor: 'green', retriever: 'rust', answerer: 'green', verifier: 'rust', evaluator: 'green' };
@@ -26,27 +25,7 @@ const LAYOUTS = {
   tall: { wp: [[1, 1], [6, 1], [6, 6], [11, 6], [11, 11], [16, 11]], st: [2.5, 7.5, 12.5, 17.5, 22.5] },
 };
 
-const STATE = {
-  idle: { sym: '–', word: 'en reposo', col: C.ink },
-  working: { sym: '…', word: 'trabajando', col: C.ink },
-  ok: { sym: '✓', word: 'listo', col: C.green },
-  warn: { sym: '▲', word: 'aviso', col: C.rust },
-  error: { sym: '✕', word: 'atascado', col: C.rust },
-};
-export const stateLabel = (s) => `${STATE[s].sym} ${STATE[s].word}`;
 
-const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-const flat = (pts) => pts.flatMap((p) => [p.x, p.y]);
-const ease = (u) => 1 - (1 - u) * (1 - u);
-
-// Rayado: líneas entre el lado a→b y el lado d→c (en un paralelogramo).
-function hatch(g, a, b, c, d, n, col, w, alpha) {
-  for (let i = 1; i < n; i++) {
-    const t = i / n, p = lerp(a, b, t), q = lerp(d, c, t);
-    g.moveTo(p.x, p.y).lineTo(q.x, q.y);
-  }
-  g.stroke({ width: w, color: col, alpha });
-}
 
 // Caja isométrica en dos capas: relleno (tinta de color, desregistrada) y línea (negro + rayado).
 function box(fill, line, gx, gy, w, d, h, ink, z0 = 0) {
@@ -64,21 +43,11 @@ function box(fill, line, gx, gy, w, d, h, ink, z0 = 0) {
 }
 
 // Placa de latón/cartulina con sombra dura (como una impresión a dos tintas).
+let PL = []; // placas de la escena actual (para contraescalarlas)
 function plaque(text, size, { bold = false, fg = C.ink, font = MONO } = {}) {
-  const c = new Container();
-  const bg = new Graphics();
-  const t = new Text({ text, style: { fontFamily: font, fontSize: size, fill: fg, fontWeight: bold ? '700' : '400' } });
-  t.anchor.set(0.5);
-  c.addChild(bg, t);
-  c.set = (s, col = fg) => {
-    t.text = s;
-    t.style.fill = col;
-    const w = t.width + 12, h = t.height + 4;
-    bg.clear().rect(-w / 2 + 2, -h / 2 + 2, w, h).fill({ color: C.ink, alpha: 0.35 })
-      .rect(-w / 2, -h / 2, w, h).fill(C.cream).stroke({ width: 1.5, color: C.ink });
-  };
-  c.set(text);
-  return c;
+  const p = makePlaque(text, size, { bold, fg, font, bgColor: C.cream, ink: C.ink });
+  PL.push(p);
+  return p;
 }
 
 function drawOrnament(kind, g) {
@@ -121,7 +90,7 @@ function folder(g) {
   g.circle(7, -22, 2.3).fill(C.rust);
 }
 
-export async function createFactory(host, cb = {}) {
+export async function createFactory(host, cb = {}, opts = {}) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   try {
     await Promise.all([
@@ -132,14 +101,17 @@ export async function createFactory(host, cb = {}) {
   await app.init({ resizeTo: host, backgroundAlpha: 0, antialias: true, resolution: Math.min(devicePixelRatio || 1, 2), autoDensity: true });
   host.appendChild(app.canvas);
   app.canvas.setAttribute('aria-hidden', 'true');
+  app.canvas.style.touchAction = 'pan-y'; // Pixi lo pone a «none» y atraparía el scroll vertical en móvil
 
-  let layoutName = null, scene = null, speed = 1, playing = !reduced, selected = null;
+  let layoutName = null, scene = null, speed = 1, playing = opts.startPaused ? false : !reduced, selected = null;
   let steps = [], idx = -1, phase = 'idle', phaseT = 0, tokenD = 0, tokenAlpha = 1, workDur = 1, t = 0, belt = 0;
   let stepInfo = {}, verified = null, prevTopK = null, escal = false, shake = 0, base = { x: 0, y: 0 }, simT = 0;
 
   function build(name) {
-    if (scene) { app.stage.removeChild(scene.root); scene.root.destroy({ children: true }); }
+    if (scene) { app.stage.removeChild(scene.root); scene.root.destroy({ children: true, style: true }); }
     layoutName = name;
+    PL = [];
+    host.dataset.layout = name; // la altura del lienzo depende del trazado (style.css)
     const L = LAYOUTS[name];
     const segs = [];
     let acc = 0;
@@ -335,7 +307,7 @@ export async function createFactory(host, cb = {}) {
 
     app.stage.addChild(root);
     const W = maxX - minX, H = maxY - minY;
-    scene = { vstampAt: name === 'tall' ? { x: minX + 0.22 * W, y: minY + 0.1 * H + 34 } : null, stampAt: name === 'tall' ? { x: minX + 0.27 * W, y: maxY - 0.1 * H - 24, s: 0.85 } : null, root, at, segs, machines, token, docL, marks, ficha, fId, fSt, stamp, vstamp, vg, vT, vR, vstampT: -1, stampT: -1, fichaT: -1, minX, maxX, minY: minY - 10, maxY: maxY + 24, st: L.st };
+    scene = { plaques: PL, vstampAt: name === 'tall' ? { x: minX + 0.22 * W, y: minY + 0.1 * H + 34 } : null, stampAt: name === 'tall' ? { x: minX + 0.27 * W, y: maxY - 0.1 * H - 24, s: 0.85 } : null, root, at, segs, machines, token, docL, marks, ficha, fId, fSt, stamp, vstamp, vg, vT, vR, vstampT: -1, stampT: -1, fichaT: -1, minX, maxX, minY: minY - 10, maxY: maxY + 24, st: L.st };
     fit();
   }
 
@@ -345,13 +317,14 @@ export async function createFactory(host, cb = {}) {
     const bw = scene.maxX - scene.minX + 10, bh = scene.maxY - scene.minY + 6;
     const k = Math.min(w / bw, h / bh, 1.6);
     scene.root.scale.set(k);
+    counterScale(scene.plaques, k, 10, 1.5);
     base = { x: w / 2 - ((scene.minX + scene.maxX) / 2) * k, y: h / 2 - ((scene.minY + scene.maxY) / 2) * k };
     scene.root.position.set(base.x, base.y);
   }
 
   const wanted = () => (host.clientWidth < 620 ? 'tall' : 'wide');
   let rsT;
-  new ResizeObserver(() => {
+  const ro = new ResizeObserver(() => {
     clearTimeout(rsT);
     rsT = setTimeout(() => {
       app.renderer.resize(host.clientWidth, host.clientHeight);
@@ -359,11 +332,12 @@ export async function createFactory(host, cb = {}) {
         const keep = simT, was = playing;
         build(wanted()); restart();
         playing = true;
-        for (let i = 0; i < keep * 30 && simT < keep; i++) tick(1 / 30);
+        for (let i = 0; i < Math.min(keep, 600) * 30 && simT < keep && phase !== 'done'; i++) tick(1 / 30);
         playing = was;
       } else fit();
     }, 80);
-  }).observe(host);
+  });
+  ro.observe(host);
 
   function setState(agent, state, extra = '') {
     const m = scene.machines[agent];
@@ -374,20 +348,6 @@ export async function createFactory(host, cb = {}) {
     cb.onState?.(agent, state, extra);
   }
 
-  function resultState(ev) {
-    switch (ev.kind) {
-      case 'llm_call': return ev.status === 'error' ? 'error' : ev.status === 'fallback' ? 'warn' : 'ok';
-      case 'retrieval': return ev.hits && !ev.hits.length && ev.top_k ? 'warn' : 'ok';
-      case 'verification': return ev.passed ? 'ok' : 'warn';
-      case 'support_check': return ev.passed ? 'ok' : 'warn';
-      case 'rewrite': return 'ok';
-      case 'answer': return ev.abstained ? 'warn' : 'ok';
-      case 'eval_result': return ev.correct ? 'ok' : 'warn';
-      default: return 'ok';
-    }
-  }
-  const extraOf = (ev) => (ev.kind === 'llm_call' ? ev.provider : ev.kind === 'rewrite' ? 'reformula' : ev.kind === 'support_check' ? 'respaldo' : '');
-  const docLabel = (ev) => ev.hits?.[0]?.act_id ?? ev.citations?.[0] ?? null;
   const stationOf = (i) => scene.st[AGENTS.indexOf(steps[i].agent)];
 
   function load(r) {
@@ -445,12 +405,19 @@ export async function createFactory(host, cb = {}) {
     cb.onStep?.(idx, ev, agent, steps.length, stepInfo);
   }
 
+  // Estado de la ficha: «sin comprobar» mientras no haya verificación (nunca afirma lo que no ha ocurrido)
+  function paintFicha() {
+    const t = verified === null ? '– sin comprobar' : verified === false ? '▲ sin verificar' : '✓ verificada';
+    scene.fSt.text = t + (scene.fMore ?? '');
+    scene.fSt.style.fill = verified === true ? C.green : C.rust;
+  }
+
   function finishWork() {
     const { ev, agent } = steps[idx];
     const st = resultState(ev);
     setState(agent, st, extraOf(ev));
     scene.machines[agent].walking = false;
-    if (ev.kind === 'verification') verified = !!ev.passed;
+    if (ev.kind === 'verification') { verified = !!ev.passed; if (scene.ficha.visible) paintFicha(); }
     if (ev.kind === 'support_check') {
       const m = scene.machines[agent], ok = !!ev.passed, col = ok ? C.green : C.rust;
       const va = scene.vstampAt, f = va ?? iso(m.front.gx + 1.6, m.front.gy + 0.6);
@@ -471,8 +438,8 @@ export async function createFactory(host, cb = {}) {
       } else {
         const ids = ev.citations ?? [];
         scene.fId.text = ids[0] ?? 'sin cita';
-        scene.fSt.text = `${verified === false ? '▲ sin verificar' : '✓ verificada'}${ids.length > 1 ? ` · +${ids.length - 1}` : ''}`;
-        scene.fSt.style.fill = verified === false ? C.rust : C.green;
+        scene.fMore = ids.length > 1 ? ` · +${ids.length - 1}` : '';
+        paintFicha();
         scene.ficha.position.set(f.x, f.y - 10);
         scene.ficha.visible = true; scene.fichaT = 0; scene.stamp.visible = false;
       }
@@ -485,8 +452,8 @@ export async function createFactory(host, cb = {}) {
     t += dt;
     if (!scene) return;
     if (playing) {
-      belt = (belt + dt * speed * 0.9) % 0.8;
-      simT += dt * speed;
+      if (!reduced) belt = (belt + dt * speed * 0.9) % 0.8;
+      if (phase !== 'done') simT += dt * speed;
       phaseT += dt * speed;
       if (phase === 'travel') {
         const target = stationOf(idx);
@@ -578,6 +545,8 @@ export async function createFactory(host, cb = {}) {
   }
   const phaseHold = () => 0.45;
   app.ticker.add((tk) => tick(Math.min(tk.deltaMS / 1000, 0.1)));
+  const vis = () => (document.hidden ? app.stop() : app.start()); // pestaña oculta: no gastar batería
+  document.addEventListener('visibilitychange', vis);
 
   build(wanted());
   return {
@@ -589,7 +558,11 @@ export async function createFactory(host, cb = {}) {
     get done() { return phase === 'done'; },
     setSpeed(v) { speed = v; },
     select(a) { selected = a; },
-    advance(sec) { for (let i = 0; i < sec * 30; i++) tick(1 / 30); }, // para pruebas
+    advance(sec) { for (let i = 0; i < Math.min(sec, 600) * 30; i++) tick(1 / 30); }, // para pruebas
+    dispose() { clearTimeout(rsT); ro.disconnect(); document.removeEventListener('visibilitychange', vis); app.destroy(true, { children: true, texture: true, textureSource: true, context: true, style: true }); },
+    get layout() { return layoutName; },
     reduced,
   };
 }
+
+export const createScene = createFactory;

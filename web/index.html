@@ -1,33 +1,38 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-tema="ventanilla">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>La Fábrica del BOPV</title>
-  <meta name="description" content="Una imprenta-ferrería donde cinco agentes de IA leen el Boletín Oficial del País Vasco. Trazas reales reproducidas: proveedor, tokens, latencia y fallos.">
-  <meta name="theme-color" content="#efe6d2">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23efe6d2'/%3E%3Cpath d='M16 4l11 6v12l-11 6-11-6V10z' fill='%23a63a22' stroke='%23231f1a' stroke-width='2'/%3E%3Cpath d='M16 4v24M5 10l11 6 11-6' stroke='%23231f1a' stroke-width='1.5' fill='none'/%3E%3C/svg%3E">
+  <title>La Ventanilla del BOPV</title>
+  <meta name="description" content="Cinco funcionarios con sello leen el Boletín Oficial del País Vasco. Trazas reales reproducidas: proveedor, tokens, latencia y fallos.">
+  <meta name="theme-color" content="#e3e8ec">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23e3e8ec'/%3E%3Cpath d='M16 4l11 6v12l-11 6-11-6V10z' fill='%239c2230' stroke='%231b1b1f' stroke-width='2'/%3E%3Cpath d='M16 4v24M5 10l11 6 11-6' stroke='%231b1b1f' stroke-width='1.5' fill='none'/%3E%3C/svg%3E">
+  <script src="/boot.js"></script>
 </head>
 <body data-mode="game">
   <a class="skip" href="#ask">Ir a «Pregunta al asistente»</a>
+  <noscript><p class="noscript">Esta página reproduce trazas del asistente con una escena animada y necesita JavaScript. Sin él no se puede mostrar la escena ni hacer preguntas.</p></noscript>
 
   <header class="masthead">
-    <p class="kicker"><span>Imprenta-ferrería</span><span>Edición del <time id="today"></time></span><span>Dos tintas</span></p>
-    <h1>La Fábrica</h1>
-    <p class="motto">«Aquí no se inventa nada: o está en el boletín o no está.»</p>
-    <p class="motto-sub">Sin atajos, sin inventos y con ficha para cada cosa.</p>
+    <p class="kicker"><span data-slot="kicker1">Negociado de consultas</span><span>Edición del <time id="today"></time></span><span data-slot="kicker3">Dos tintas</span></p>
+    <h1 data-slot="h1">La Ventanilla</h1>
+    <p class="motto" data-slot="motto">«Aquí no se inventa nada: o consta en el boletín o no consta.»</p>
+    <p class="motto-sub" data-slot="mottoSub">Con sello, con fecha y con ficha para cada cosa.</p>
     <div class="masthead-row">
-      <p class="lede">Cinco oficios leen el Boletín Oficial del País Vasco. Lo que ves es la repetición de trazas reales: quién respondió, con qué proveedor, cuánto tardó y dónde se atascó la máquina.</p>
-      <div class="mode" role="group" aria-label="Modo de vista">
-        <button type="button" id="mode-game" aria-pressed="true"><b>Juego</b><small>ver la planta</small></button>
-        <button type="button" id="mode-eng" aria-pressed="false"><b>Ingeniero</b><small>abrir el libro de registro</small></button>
+      <p class="lede" data-slot="lede">Cinco funcionarios leen el Boletín Oficial del País Vasco. Lo que ves es la repetición de trazas reales: quién respondió, con qué proveedor, cuánto tardó y en qué ventanilla bajaron la persiana.</p>
+      <div class="masthead-tools">
+        <div class="mode" role="group" aria-label="Modo de vista">
+          <button type="button" id="mode-game" aria-pressed="true"><b>Juego</b><small data-slot="modeGameHint">ver la oficina</small></button>
+          <button type="button" id="mode-eng" aria-pressed="false"><b>Ingeniero</b><small>abrir el libro de registro</small></button>
+        </div>
+        <a id="theme-switch" class="key theme-switch" href="?tema=fabrica"><b data-slot="switchLabel">Cambiar de tema</b><small id="theme-switch-to">La Fábrica</small></a>
       </div>
     </div>
   </header>
 
-  <main>
+  <main id="main">
     <section class="stage sheet" aria-labelledby="plate-h">
-      <h2 id="plate-h" class="plate-title"><span>Lámina I</span> Planta de la fábrica <small>plano y alzado</small></h2>
+      <h2 id="plate-h" class="plate-title"><span data-slot="plateKicker">Lámina I</span> <i data-slot="plateTitle">Planta de la oficina</i> <small data-slot="plateSmall">cinco ventanillas y un tubo neumático</small></h2>
       <div class="controls">
         <label>Ejecución <select id="run-select"></select></label>
         <button type="button" class="key" id="play">⏸ Pausa</button>
@@ -38,32 +43,34 @@
         <span id="sample-badge" class="badge" hidden>Datos de ejemplo</span>
         <span id="recorded-badge" class="badge" hidden>Ejecuciones reales grabadas</span>
       </div>
-      <div id="canvas-wrap" role="img" aria-label="Grabado isométrico de una fábrica con cinco máquinas y sus operarios junto a una cinta transportadora: ingestor, retriever, answerer, verifier y evaluator. Un expediente de cartulina con una disposición del BOPV viaja por la cinta. La lista de agentes y el pie de grabado describen lo mismo en texto."></div>
-      <p id="caption" class="caption" role="status" aria-live="polite">Encendiendo las máquinas…</p>
-      <h3 class="crew-h">La plantilla <small>oficios y mal genio</small></h3>
+      <div id="canvas-wrap" data-layout="wide" role="img" aria-label="Dibujo de la escena con cinco puestos de trabajo. La lista de agentes y el pie de lámina describen lo mismo en texto."></div>
+      <p id="caption" class="caption">Abriendo las ventanillas…</p>
+      <p id="announce" class="sr" role="status" aria-live="polite"></p>
+      <h3 class="crew-h"><i data-slot="crewH">La plantilla</i> <small data-slot="crewSmall">puestos y mal genio</small></h3>
       <ul id="agents" class="agents" aria-label="Agentes"></ul>
-      <details class="legend"><summary>Leyenda del grabado</summary>
-        <p><b>✓</b> terminado · <b>▲</b> aviso: proveedor de reserva (fallback) o sin respaldo · <b>✕</b> atascado por error · <b>…</b> trabajando · <b>–</b> en reposo. Cada estado lleva símbolo y texto: el color solo decora. Si una máquina se atasca, entra el operario de reserva (boina) con el proveedor siguiente.</p>
+      <details class="legend"><summary data-slot="legendSummary">Leyenda de la lámina</summary>
+        <p data-slot="legend">✓ conforme · ▲ aviso · ✕ cerrado por avería · … tramitando · – en su puesto.</p>
       </details>
     </section>
 
     <aside id="eng" class="eng ledger" aria-label="Libro de registro (panel de ingeniero)" hidden>
       <section><h2>Libro de registro <small>el debe y el haber de las llamadas</small></h2><div id="metrics"></div></section>
-      <section><h2 id="agent-title">Traza del agente</h2><div id="agent-detail"><p class="muted">Haz clic en una máquina o en una ficha de la plantilla.</p></div></section>
-      <section><h2>Diario de la ejecución</h2><ol id="log" class="log"></ol></section>
+      <section><h2 id="agent-title">Traza del agente</h2><div id="agent-detail"><p class="muted">Haz clic en una ventanilla o en una ficha de la plantilla.</p></div></section>
+      <section><h2>Diario de la ejecución</h2><ol id="log" class="log" role="log" aria-live="off" aria-label="Diario de la ejecución"></ol></section>
     </aside>
   </main>
 
   <section id="ask" class="ask sheet" aria-labelledby="ask-h">
-    <h2 id="ask-h">Pregunta al asistente <small>ventanilla abierta de lunes a siempre</small></h2>
+    <h2 id="ask-h">Pregunta al asistente <small data-slot="askSmall">ventanilla abierta de lunes a siempre</small></h2>
     <div class="ask-grid">
       <form id="ask-form">
-        <label for="q">Una pregunta sobre el BOPV, en castellano. Si no está en el boletín, lo dirá.</label>
+        <label for="q">Una pregunta sobre el BOPV, en castellano. Si no consta en el boletín, lo dirá.</label>
         <div class="row">
-          <input id="q" name="q" type="text" maxlength="300" placeholder="¿Cuándo termina el plazo de las ayudas a la contratación?" required>
-          <button type="submit" class="key" id="ask-btn">Sellar consulta</button>
+          <input id="q" name="q" type="text" maxlength="300" autocomplete="off" enterkeyhint="send" placeholder="¿Cuándo termina el plazo de las ayudas a la contratación?" required>
+          <button type="submit" class="key" id="ask-btn" data-slot="askBtn">Sellar consulta</button>
         </div>
         <p id="quota" class="muted"></p>
+        <p id="privacy" class="muted"></p>
       </form>
       <div class="punch" aria-hidden="true"><span class="punch-t">CONSULTAS DE HOY</span><div id="punch" class="holes"></div></div>
     </div>
@@ -71,7 +78,7 @@
   </section>
 
   <footer>
-    <p>Composición en Bevan, Old Standard TT y Courier Prime. Impreso a dos tintas, con el ligero desregistro de las imprentas de verdad. Sin coste por visitante: los expedientes son trazas grabadas. Fuentes y créditos en <code>web/CREDITS.md</code>.</p>
+    <p data-slot="footer">Composición en Special Elite, Old Standard TT y Courier Prime. Fuentes y créditos en web/CREDITS.md.</p>
   </footer>
   <script type="module" src="/src/main.js"></script>
 </body>

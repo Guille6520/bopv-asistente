@@ -1,5 +1,8 @@
 // Convierte data/traces/*.jsonl (contrato: docs/contracts.md §1) en public/data/runs.json (§4).
-// Uso: node scripts/build-runs.mjs [--traces ../data/traces] [--out public/data/runs.json] [--max 60]
+// Uso: node scripts/build-runs.mjs [--traces ../data/traces] [--out public/data/runs.json] [--max 60] [--anonymize]
+// Lo que se publica en dist/ es público: los mensajes de error se sanean (claves, URLs, rutas) y los textos largos se
+// recortan. Con --anonymize las preguntas de los usuarios (question, query, original, rewritten) se sustituyen por un
+// marcador: úsalo si las trazas incluyen preguntas de visitantes reales y no solo de las baterías de pruebas.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,10 +16,21 @@ const opt = (name, def) => {
 const tracesDir = path.resolve(root, opt('traces', '../data/traces'));
 const outFile = path.resolve(root, opt('out', 'public/data/runs.json'));
 const maxRuns = Number(opt('max', 60));
+const anonymize = args.includes('--anonymize');
+
+const SECRET = /(bearer\s+\S+|\b(?:sk|nvapi|ghp|xox[abp]|AIza)[-_][A-Za-z0-9_-]{8,}|(?:api[_-]?key|token|secret|authorization)["'\s:=]+\S+)/gi;
+const cut = (v, n = 300) => (typeof v === 'string' && v.length > n ? v.slice(0, n - 1) + '…' : v);
+const clean = (v) => (typeof v === 'string' ? v.replace(SECRET, '[oculto]').replace(/https?:\/\/\S+/gi, '[url]').replace(/[A-Za-z]:[\/][^\s'"]+|\/(?:home|Users|var|etc)\/[^\s'"]+/g, '[ruta]') : v);
+function sanitize(ev) {
+  const o = { ...ev };
+  for (const k of ['error', 'reason', 'notes']) if (k in o) o[k] = cut(clean(o[k]));
+  for (const k of ['question', 'query', 'original', 'rewritten']) if (k in o) o[k] = anonymize ? '[pregunta oculta]' : cut(o[k]);
+  return o;
+}
 
 if (!fs.existsSync(tracesDir)) {
-  console.error(`No existe ${tracesDir}. Sin trazas reales la web usa runs.sample.json.`);
-  process.exit(1);
+  console.warn(`No existe ${tracesDir}. Sin trazas reales la web usa runs.recorded.json o runs.sample.json; no se genera nada.`);
+  process.exit(0);
 }
 
 const byRun = new Map();
@@ -27,9 +41,9 @@ for (const file of fs.readdirSync(tracesDir).filter((f) => f.endsWith('.jsonl'))
     if (!line.trim()) continue;
     let ev;
     try { ev = JSON.parse(line); } catch { bad++; continue; }
-    if (!ev.run_id || !ev.ts || !ev.agent || !ev.kind) { bad++; continue; }
+    if (!ev.run_id || !ev.agent || !ev.kind || Number.isNaN(Date.parse(ev.ts))) { bad++; continue; }
     if (!byRun.has(ev.run_id)) byRun.set(ev.run_id, []);
-    byRun.get(ev.run_id).push(ev);
+    byRun.get(ev.run_id).push(sanitize(ev));
   }
 }
 

@@ -6,7 +6,8 @@ const API = import.meta.env.VITE_API_URL || '';
 const ENDPOINT = API.replace(/\/+$/, '').replace(/\/ask$/, '') + '/ask';
 export const DAILY_LIMIT = Number(import.meta.env.VITE_DAILY_LIMIT || 5);
 const KEY = 'fabrica.ask';
-const today = () => new Date().toISOString().slice(0, 10);
+// día local del visitante (no UTC): el contador se reinicia a medianoche de su reloj
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 function state() {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s?.day === today()) return s; } catch { /* sin storage */ }
@@ -23,6 +24,17 @@ const DEMO = {
   citations: [{ act_id: '2026/09/3901', quote: 'El plazo de presentación de solicitudes será hasta el 30 de noviembre de 2026…' }],
 };
 
+// Fuerza la forma {text, abstained, citations[{act_id, quote}]}: el servidor no es de fiar para el DOM.
+function shape(j) {
+  const cites = Array.isArray(j?.citations) ? j.citations : [];
+  return {
+    demo: false,
+    text: typeof j?.text === 'string' ? j.text : '',
+    abstained: j?.abstained === true,
+    citations: cites.map((c) => (typeof c === 'string' ? { act_id: c } : { act_id: String(c?.act_id ?? ''), quote: typeof c?.quote === 'string' ? c.quote : '' })).filter((c) => c.act_id),
+  };
+}
+
 export async function ask(question) {
   if (!remaining()) return { error: 'Has alcanzado el límite diario. Vuelve mañana.' };
   if (!API) {
@@ -31,16 +43,17 @@ export async function ask(question) {
     return { demo: true, ...DEMO };
   }
   try {
-    const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question }) });
+    const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question }), signal: AbortSignal.timeout(30000) });
     if (r.status === 429 || r.status === 503) {
       // El servidor explica el motivo (límite del visitante, cupo global o modelos gratuitos saturados).
       const detail = (await r.json().catch(() => ({}))).detail;
-      return { error: detail || 'El servidor no puede responder ahora mismo. Vuelve más tarde.' };
+      return { error: typeof detail === 'string' && detail ? detail : 'El servidor no puede responder ahora mismo. Vuelve más tarde.' };
     }
     if (!r.ok) throw new Error('HTTP ' + r.status);
+    const out = shape(await r.json());
     bump();
-    return { demo: false, ...(await r.json()) };
+    return out;
   } catch (e) {
-    return { error: `No se pudo contactar con el asistente (${e.message}).` };
+    return { error: e?.name === 'TimeoutError' ? 'El asistente tarda demasiado en responder. Inténtalo de nuevo más tarde.' : `No se pudo contactar con el asistente (${e?.message ?? e}).` };
   }
 }
