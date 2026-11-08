@@ -72,7 +72,7 @@ def to_record(act: dict) -> dict:
             {"name": theme["name"], "subjects": [s["name"] for s in theme.get("subjects", [])]}
             for theme in act.get("themes", [])
         ],
-        "text": html_to_text(act.get("text", {}).get("content", "")),
+        "text": html_to_text((act.get("text") or {}).get("content") or ""),
     }
 
 

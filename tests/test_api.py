@@ -88,3 +88,10 @@ def test_rejects_bad_input(setup):
     assert client.post("/ask", json={"question": "hola"}).status_code == 422
     assert client.post("/ask", json={"question": "x" * 400}).status_code == 422
     assert client.get("/health").json()["status"] == "ok"
+
+
+def test_blank_question_is_rejected_after_strip():
+    from fastapi.testclient import TestClient
+    from bopv_assistant.api import create_app
+    client = TestClient(create_app(answer_fn=lambda q, run_id: None))
+    assert client.post("/ask", json={"question": "      "}).status_code == 422

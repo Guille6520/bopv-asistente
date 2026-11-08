@@ -2,8 +2,10 @@
 import argparse
 import json
 import re
+import os
 import time
 from pathlib import Path
+from urllib.parse import urlparse
 
 import httpx
 from pypdf import PdfReader
@@ -16,6 +18,7 @@ REF = "Véase el .PDF"
 _NOISE = re.compile(  # cabecera y pie de cada página del boletín: «N.º 152», «miércoles 12 de agosto de 2026», «2026/3570 (3/12)»…
     r"^(BOLET[IÍ]N OFICIAL DEL PA[IÍ]S VASCO\b.*|\d{4}/\d+ \(\d+/\d+\)|N\.º \d+|"
     r"(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo) \d{1,2} de \w+ de \d{4})$", re.I)
+MAX_PDF_BYTES = 40_000_000  # un PDF mayor se descarta: se carga entero en memoria y pypdf lo interpreta
 MIN_DUP_KEY = 8  # una línea más corta que esto (una celda de tabla, «-», «92») se conserva aunque aparezca en el cuerpo
 
 
@@ -43,21 +46,30 @@ def annex_text(pdf: str, record: dict) -> str:
     return "\n".join(kept)
 
 
+def _is_official_url(url: str) -> bool:
+    parsed = urlparse(url)
+    return parsed.scheme == 'https' and (parsed.hostname or '').endswith('euskadi.eus')
+
+
 def fetch_pdf(client: httpx.Client, act_id: str, pdf_dir: Path) -> tuple[Path, str] | None:
     """Descarga (o reutiliza) el PDF oficial de una disposición. Devuelve (ruta, url) o None si la API no lo ofrece."""
     dest = pdf_dir / (act_id.replace("/", "-") + ".pdf")
     data = get_page(client, f"{API}/{act_id}", {"lang": "SPANISH"})
     item = data["items"][0] if "items" in data else data
     url = next((d["url"] for d in item.get("downloadable", []) if d.get("format") == "pdf"), None)
-    if url is None:
+    if url is None or not _is_official_url(url):
         return None
     if not dest.exists():
-        response = client.get(url, follow_redirects=True)
+        response = client.get(url, follow_redirects=True, headers={"Accept": "application/pdf"})
         response.raise_for_status()
-        if "pdf" not in response.headers.get("content-type", "").lower():
+        if not _is_official_url(str(response.url)):  # una redirección no puede sacarnos de euskadi.eus
+            return None
+        if "pdf" not in response.headers.get("content-type", "").lower() or len(response.content) > MAX_PDF_BYTES:
             return None
         pdf_dir.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(response.content)
+        temp = dest.with_suffix(".tmp")  # escritura atómica: una interrupción no deja un PDF truncado en la caché
+        temp.write_bytes(response.content)
+        os.replace(temp, dest)
     return dest, url
 
 

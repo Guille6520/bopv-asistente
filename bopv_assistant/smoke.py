@@ -22,7 +22,8 @@ def main() -> None:
         print("Ningún proveedor tiene clave. Copia .env.example a .env y rellena al menos una.")
         return
     for provider in PROVIDERS.values():
-        keys, models = provider.api_keys, provider.models
+        keys = provider.api_keys
+        models = list(dict.fromkeys([*provider.models, *provider.models_for('answer'), *provider.models_for('eval')]))  # los de cada rol, que son los que se usan de verdad
         if not keys:
             print(f"{provider.name:9} sin clave, se omite")
             continue

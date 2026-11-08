@@ -1,7 +1,9 @@
 """Índice local de búsqueda híbrida: BM25 propio + embeddings multilingües locales, fusionados con RRF."""
 import hashlib
 import math
+import os
 import re
+import threading
 import time
 import unicodedata
 from collections import Counter
@@ -75,11 +77,13 @@ class FastEmbedder:
     def __init__(self, model: str = EMBED_MODEL):
         self.name = model
         self._model = None
+        self._lock = threading.Lock()  # el modelo se carga una sola vez aunque lleguen varias búsquedas a la vez
 
     def embed(self, texts: list[str]) -> np.ndarray:
-        if self._model is None:
-            from fastembed import TextEmbedding
-            self._model = TextEmbedding(self.name)
+        with self._lock:
+            if self._model is None:
+                from fastembed import TextEmbedding
+                self._model = TextEmbedding(self.name)
         vectors = np.array(list(self._model.embed(texts, batch_size=64)), dtype=np.float32)
         return vectors / np.linalg.norm(vectors, axis=1, keepdims=True).clip(min=1e-9)
 
@@ -107,7 +111,10 @@ class HybridIndex:
         vectors = self.embedder.embed([c.index_text for c in self.chunks])
         if cache:
             cache.parent.mkdir(parents=True, exist_ok=True)
-            np.save(cache, vectors)
+            temp = cache.with_suffix(".tmp")  # escritura atómica: otro proceso nunca lee un .npy a medias
+            with temp.open("wb") as handle:
+                np.save(handle, vectors)
+            os.replace(temp, cache)
         return vectors
 
     def search(self, query: str, top_k: int = 6, *, run_id: str | None = None,

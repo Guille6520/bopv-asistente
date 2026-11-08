@@ -18,6 +18,7 @@ from . import trace
 load_dotenv()
 
 COOLDOWN_SECONDS = 60
+TRANSIENT_COOLDOWN_SECONDS = 10  # un timeout o un 5xx puntual no debe apagar el modelo durante un minuto
 LONG_COOLDOWN_SECONDS = 600
 EMPTY_REPLY_COOLDOWN_SECONDS = 5  # una respuesta vacía suele ser tope de tokens (razonamiento), no un modelo caído
 MAX_WAIT_SECONDS = 30
@@ -101,7 +102,8 @@ class LLMResult:
 
 
 class _CallFailed(Exception):
-    """scope='key': el fallo es de esa clave (límite, credencial); scope='model': de ese modelo en general."""
+    """scope='key': el fallo es de esa clave (límite, credencial); scope='model': de ese modelo en general;
+    scope='call': de esa llamada concreta (una petición mal formada o rechazada): no enfría nada."""
 
     def __init__(self, reason: str, scope: str, cooldown: float | None = None):
         super().__init__(reason)
@@ -176,6 +178,8 @@ class LLMRouter:
         return max(0.0, until - now)
 
     def _cool(self, name: str, model: str, index: int, exc: _CallFailed) -> None:
+        if exc.scope == "call":
+            return
         until = time.monotonic() + (exc.cooldown or COOLDOWN_SECONDS)
         self._cooldown_until[(name, model, None if exc.scope == "model" else index)] = until
 
@@ -190,7 +194,7 @@ class LLMRouter:
                 **({"timeout": timeout} if timeout else {}),
             )
         except httpx.HTTPError as exc:
-            raise _CallFailed(type(exc).__name__, "model") from exc
+            raise _CallFailed(type(exc).__name__, "model", TRANSIENT_COOLDOWN_SECONDS) from exc
         status = response.status_code
         if status == 429:
             retry_after = response.headers.get("retry-after", "")
@@ -199,17 +203,19 @@ class LLMRouter:
             raise _CallFailed(f"HTTP {status}", "key", LONG_COOLDOWN_SECONDS)
         if status in (404, 410):
             raise _CallFailed(f"HTTP {status}", "model", LONG_COOLDOWN_SECONDS)
-        if status >= 400:
-            raise _CallFailed(f"HTTP {status}", "model")
+        if status >= 500:
+            raise _CallFailed(f"HTTP {status}", "model", TRANSIENT_COOLDOWN_SECONDS)
+        if status >= 400:  # petición rechazada (p. ej. 400 por filtro de contenido): fallo de esa llamada, no del modelo
+            raise _CallFailed(f"HTTP {status}", "call")
         try:
             data = response.json()
             text = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
         except (ValueError, AttributeError, TypeError, IndexError):
             # Un cuerpo que no es JSON o con otra forma cuenta como fallo del modelo (se prueba el siguiente), no como excepción.
             raise _CallFailed("respuesta no válida", "model") from None
-        if not text.strip():
+        if not isinstance(text, str) or not text.strip():  # contenido vacío o con otra forma (p. ej. una lista de partes)
             raise _CallFailed("respuesta vacía", "model", EMPTY_REPLY_COOLDOWN_SECONDS)
-        usage = data.get("usage") or {}
+        usage = data.get("usage") if isinstance(data.get("usage"), dict) else {}
         return LLMResult(text=text, provider=provider.name, model=data.get("model") or model,
                          prompt_tokens=usage.get("prompt_tokens", 0), completion_tokens=usage.get("completion_tokens", 0),
                          latency_ms=0)

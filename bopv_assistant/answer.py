@@ -76,7 +76,8 @@ def verify_citations(citations: list[Citation], acts: dict[str, dict]) -> tuple[
     for c in citations:
         act = acts.get(c.act_id)
         quote = normalize(c.quote)
-        if act and len(quote.split()) >= MIN_QUOTE_WORDS and quote in normalize(f"{act['title']}\n{act['text']}"):
+        # Con espacios a los lados la cita ha de empezar y acabar en palabra entera: «5 días» no está en «15 días».
+        if act and len(quote.split()) >= MIN_QUOTE_WORDS and f" {quote} " in f" {normalize(act['title'] + ' ' + act['text'])} ":
             supported.append(c)
     return supported, len(citations)
 
@@ -100,7 +101,7 @@ def parse_reply(text: str) -> dict | None:
     return data
 
 
-_URL_RE = re.compile(r"(https?://\S+|www\.\S+|\b[\w.-]+\.(?:com|net|org|io|ly|es|eus|info|xyz|ru|cn)\b\S*|[\w.+-]+@[\w-]+\.[\w.-]+)", re.I)
+_URL_RE = re.compile(r"(https?://\S+|www\.\S+|\b[\w.-]+\.(?:com|net|org|io|ly|es|eus|info|xyz|ru|cn|app|dev|link|site|online|top|cc|tk)\b\S*|[\w.+-]+@[\w-]+\.[\w.-]+)", re.I)
 _MARKUP_RE = re.compile(r"!\[|<\s*/?\s*[a-z][^>]*>|```", re.I)
 _SENTENCE_JOIN = re.compile(r"[^\s/@]*[a-záéíóúñ]\.[A-ZÁÉÍÓÚÑ][a-záéíóúñ]*")
 _LEAK_MARKERS = ("devuelve unicamente", "solo con la informacion de los fragmentos", "act id", "abstain", "citations")
@@ -118,7 +119,10 @@ def clean_question(text: str) -> str:
     text = unicodedata.normalize("NFKC", text).translate(_HOMOGLYPHS)
     text = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")  # ancho cero, marcas de dirección…
     text = "".join(ch if ch.isprintable() else " " for ch in text)
-    text = re.sub(r"<\s*/?\s*(pregunta|fragmentos|respuesta|extractos)\s*>", " ", text, flags=re.I)
+    previous = None
+    while previous != text:  # repetir: quitar una etiqueta puede dejar pegadas las partes de otra («<</pregunta>/pregunta>»)
+        previous = text
+        text = re.sub(r"<\s*/?\s*(pregunta|fragmentos|respuesta|extractos)\s*>", " ", text, flags=re.I)
     return " ".join(text.split())[:MAX_QUESTION_CHARS]
 
 
@@ -268,8 +272,9 @@ def answer(question: str, *, run_id: str | None = None, index: HybridIndex | Non
             elif data.get("abstain") or not str(data.get("answer", "")).strip():
                 return None
             else:
+                citations = data.get("citations")
                 claimed = [Citation(str(c.get("act_id", "")).strip(), str(c.get("quote", "")))
-                           for c in data.get("citations") or [] if isinstance(c, dict)]
+                           for c in (citations if isinstance(citations, list) else []) if isinstance(c, dict)]
                 verify_started = time.monotonic()
                 supported, total = verify_citations(claimed, index.acts)
                 passed = total > 0 and len(supported) == total
