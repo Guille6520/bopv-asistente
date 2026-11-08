@@ -12,7 +12,7 @@ import json
 import re
 import time
 import unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,7 +26,9 @@ REPORT_PATH = EVAL_DIR / "report.md"
 RESULTS_PATH = EVAL_DIR / "results.jsonl"
 EXCLUDED_STATUS = {"rejected"}
 
-ABSENCE_RE = re.compile(r"\bno (se )?(especifica|consta|menciona|indica|establece|dispone|aparece|incluye|contempla|recoge|detalla|fija)\b")
+ABSENCE_RE = re.compile(r"\bno (se )?(especifica|consta|menciona|indica|establece|dispone|aparece|incluye|contempla|recoge|detalla|fija|hay|existe|existen|contienen|se encuentra)\b")
+ABSENCE_WINDOW = 30  # la negativa tiene que abrir la respuesta (empezar en los primeros caracteres): si viene después, antes se afirma algo
+_BUT_RE = re.compile(r"\b(pero|sin embargo|aunque)\b[^.]*\d")  # «no se especifica X, pero Y es 5.000 euros»: tras el «pero» hay un dato
 
 JUDGE_SYSTEM = (
     "Eres un corrector estricto de un asistente que responde sobre el Boletín Oficial del País Vasco. "
@@ -76,7 +78,7 @@ def load_questions(path: Path = QUESTIONS_PATH) -> list[dict]:
 
 def normalize(text: str) -> str:
     """Minúsculas, sin tildes, sin puntos de millar y con espacios colapsados, para comparar cifras y fechas."""
-    text = unicodedata.normalize("NFD", text.lower())
+    text = unicodedata.normalize("NFKD", text.lower())  # NFKD también pliega «m²» a «m2» y «1.º» a «1o»
     text = "".join(c for c in text if unicodedata.category(c) != "Mn")
     text = re.sub(r"(?<=\d)\.(?=\d{3}(?!\d))", "", text)
     text = text.replace(" ", " ")
@@ -93,7 +95,9 @@ def check_must_contain(text: str, must: list[str]) -> list[str]:
     haystack = _collapse_thousands(normalize(text))
     missing = []
     for requirement in must:
-        if not any(_collapse_thousands(normalize(alt)) in haystack for alt in requirement.split("|")):
+        # Con límites de palabra: «6 euros» no está en «16 euros» ni «25» en «2025».
+        if not any(re.search(r"(?<![0-9a-z])" + re.escape(_collapse_thousands(normalize(alt)).strip()) + r"(?![0-9a-z])", haystack)
+                   for alt in requirement.split("|")):
             missing.append(requirement)
     return missing
 
@@ -155,7 +159,9 @@ def score_question(question: dict, result, router=None, run_id: str | None = Non
     elif not question["answerable"]:
         # Abstenerse, o contestar que el texto no lo dice («no se especifica…», «no consta…»), que es una negativa con
         # cita y no una invención. Una respuesta que da un dato concreto sí es un fallo.
-        says_absent = not result.abstained and bool(ABSENCE_RE.search(normalize(result.text)))
+        normalized = normalize(result.text)
+        found = ABSENCE_RE.search(normalized)
+        says_absent = not result.abstained and found is not None and found.start() <= ABSENCE_WINDOW and not _BUT_RE.search(normalized)
         correct = result.abstained or says_absent
         citation_ok = correct
         if says_absent:
@@ -174,7 +180,7 @@ def score_question(question: dict, result, router=None, run_id: str | None = Non
         missing = check_must_contain(result.text, question["must_contain"])
         if missing:
             notes.append("faltan en la respuesta: " + "; ".join(missing))
-        correct = not missing
+        correct = not missing and citation_ok  # una respuesta con la cita de otra disposición no cuenta como acierto
         if correct and router is not None:
             judge_verdict, reason = judge(router, question, result, run_id)
             if judge_verdict is False:
@@ -251,9 +257,10 @@ def build_report(questions: list[dict], results: list[dict], answer_label: str, 
     answerable = [r for r in results if by_id[r["question_id"]]["answerable"]]
     unanswerable = [r for r in results if not by_id[r["question_id"]]["answerable"]]
     answered = [r for r in answerable if not r["abstained"]]
-    reviewed = sum(q["status"] == "validated" for q in questions)
-    auto = sum(q["status"] == "auto_verified" for q in questions)
-    approved = sum(q["status"] == "owner_approved" for q in questions)
+    labels = {"validated": "validadas a mano", "auto_verified": "verificadas por código y revisor automático",
+              "owner_approved": "aprobadas por el propietario", "fuente_oficial": "de FAQs oficiales (su texto, tal como se publica)"}
+    origin = ", ".join(f"{n} {labels.get(status, status)}" for status, n in Counter(q["status"] for q in questions).most_common())
+    always_abstain = sum(not by_id[r["question_id"]]["answerable"] for r in results)  # lo que acertaría un asistente que se abstiene siempre
     judged = sum(r["judge"] is not None for r in results)
 
     lines = [
@@ -263,19 +270,8 @@ def build_report(questions: list[dict], results: list[dict], answer_label: str, 
         "",
         "## Validez de esta medición",
         "",
-        f"- Preguntas validadas a mano: **{reviewed} de {len(questions)}**"
-        + (f"; verificadas solo por código y por un revisor automático: **{auto} de {len(questions)}**" if auto else "")
-        + (f"; redactadas por una IA y aprobadas por el propietario del proyecto sin contrastarlas una a una con el texto oficial: **{approved} de {len(questions)}**" if approved else "") + ". "
-        + ("Todas las preguntas las redactó una IA y las ha revisado una persona contra el texto oficial."
-           if reviewed == len(questions) else
-           "Las redactó una IA y el propietario del proyecto las aprobó; las etiquetas «sin respuesta» salen de inspeccionar la búsqueda, "
-           "así que cualquier respuesta que no sea abstención hay que revisarla a mano antes de darla por mala."
-           if approved and reviewed + approved == len(questions) else
-           "Las no validadas a mano las redactó una IA: se comprobó por código que la evidencia existe literalmente y un revisor automático "
-           "descartó las ambiguas, pero ninguna persona las ha leído. Trata sus cifras como orientativas hasta revisar una muestra."
-           if auto and reviewed + auto == len(questions) else
-           "Las demás siguen en `pending_human_review`: las redactó una IA y los números de este informe no son "
-           "definitivos hasta que una persona las revise (ver REVIEW.md)."),
+        f"- Preguntas ({len(questions)}): {origin}. Cómo se construyó cada batería: `docs/evaluacion.md`.",
+        f"- Línea base: un asistente que se abstiene siempre acertaría **{_rate(always_abstain, len(results))}** de estas preguntas.",
         f"- Juez LLM: {'activo, respuestas juzgadas: ' + str(judged) if judge_used else 'desactivado: la corrección se decide solo con las comprobaciones automáticas'}.",
         *([f"- **Sin evaluar por fallo del proveedor: {len(skipped)} preguntas** ({', '.join(skipped[:12])}{'…' if len(skipped) > 12 else ''}); no cuentan en las métricas. Repite la batería cuando el proveedor se recupere."] if skipped else []),
         "",

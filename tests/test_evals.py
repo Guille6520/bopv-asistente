@@ -162,7 +162,8 @@ def test_run_with_stub_emits_traces_and_report(questions, tmp_path):
     report = evals.build_report(questions, results, "stub", judge_used=False)
     assert "Abstención correcta" in report and "100% (10/10)" in report
     validated = sum(q["status"] == "validated" for q in questions)
-    assert f"{validated} de {len(questions)}" in report
+    assert f"{validated} validadas a mano" in report
+    assert "Línea base: un asistente que se abstiene siempre acertaría" in report
 
 
 def test_oracle_answers_score_perfectly(questions, tmp_path):
@@ -249,3 +250,27 @@ def test_answering_that_the_text_does_not_say_it_counts_as_abstaining_but_a_fact
     assert not invented["correct"] and "debía abstenerse" in invented["notes"]
     no_comma = evals.score_question(question, evals.AnswerResult("No, el plazo es de 10 días.", False, [], "r"))
     assert not no_comma["correct"]  # empezar por «No,» no basta: da un dato concreto
+
+
+def test_must_contain_respects_word_boundaries_and_unicode_folding():
+    assert evals.check_must_contain("son 16 euros", ["6 euros"]) == ["6 euros"]            # «6 euros» no está en «16 euros»
+    assert evals.check_must_contain("a partir de 2025", ["25"]) == ["25"]
+    assert evals.check_must_contain("son 6 euros al mes", ["6 euros|6 €"]) == []
+    assert evals.check_must_contain("superficie de 2.000,00 m²", ["2.000,00 m2"]) == []    # NFKD pliega el exponente
+
+
+def test_a_correct_answer_needs_the_right_citation():
+    from bopv_assistant.answer import AnswerResult, Citation
+    question = {"id": "t1", "answerable": True, "type": "cifra", "act_ids": ["2026/09/1"], "must_contain": ["10 dias"]}
+    wrong = AnswerResult("Son 10 días.", False, [Citation("2026/09/2", "son diez días de plazo")], "r")
+    right = AnswerResult("Son 10 días.", False, [Citation("2026/09/1", "son diez días de plazo")], "r")
+    assert evals.score_question(question, wrong)["correct"] is False
+    assert evals.score_question(question, right)["correct"] is True
+
+
+def test_absence_must_open_the_answer_and_not_hedge():
+    from bopv_assistant.answer import AnswerResult
+    question = {"id": "t2", "answerable": False, "type": "fuera_de_corpus", "act_ids": [], "must_contain": []}
+    assert evals.score_question(question, AnswerResult("No hay ayudas específicas para eso.", False, [], "r"))["correct"] is True
+    assert evals.score_question(question, AnswerResult("No se especifica el plazo, pero la ayuda es de 5.000 euros.", False, [], "r"))["correct"] is False
+    assert evals.score_question(question, AnswerResult("El plazo de presentación es de 10 días; no se especifica la hora.", False, [], "r"))["correct"] is False
