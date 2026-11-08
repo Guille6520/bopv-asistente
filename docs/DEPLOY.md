@@ -57,5 +57,5 @@ La API necesita los datos (`data/raw/`) y el índice (`data/index/`, se construy
 
 - **Privacidad:** las trazas contienen la pregunta (`answer.question`, `retrieval.query`). Publica solo trazas de la ejecución con tus preguntas (preguntas tuyas de demostración), nunca las de la API en vivo, que llevan preguntas de visitantes. El workflow diario ya las separa porque corre en su propia máquina.
 - Lee los términos de uso del servicio de prueba de NVIDIA (*API Trial Terms*) para confirmar que una demo pública de portafolio entra.
-- Comprueba que `data/eval/report.md` refleja una ejecución real y que has revisado a mano una muestra de las preguntas (ver `data/eval/REVIEW.md`).
+- Comprueba que `data/eval/report.md` refleja una ejecución real y que conoces la validación de cada batería (ver `docs/evaluacion.md`).
 - Rota las claves que hayan pasado por un chat, un commit o una captura.

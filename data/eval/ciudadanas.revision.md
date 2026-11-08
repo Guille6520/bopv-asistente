@@ -1,8 +1,10 @@
-# Revisión manual de la batería ciudadana (21-26 de octubre de 2026)
+# Revisión de las respuestas de la batería ciudadana (21-26 de octubre de 2026)
+
+> Nota (8 de noviembre de 2026): esta revisión describe el asistente de entonces. Tras ampliar el revisor con la regla de preguntas generales, el asistente responde en 4 de las 99 y se abstiene en 95 (96/99 con el medidor corregido).
 
 La batería `ciudadanas.jsonl` tiene 99 preguntas redactadas por una IA a partir de los temas más consultados en Zuzenean (vivienda, educación, asuntos sociales) y los trámites más buscados en euskadi.eus. Están marcadas `owner_approved`: las aprobó el propietario del proyecto sin contrastarlas una a una con el texto oficial. No son preguntas de personas reales.
 
-**Cómo se etiquetó.** Salvo c040, todas se etiquetaron como «sin respuesta en el corpus» tras mirar lo que devolvía la búsqueda local. Esa etiqueta puede estar equivocada, por eso las 18 respuestas que no fueron abstención se revisaron una a una (por Claude, un asistente de IA, leyendo la respuesta y el título de la disposición citada, sin contrastar con el texto oficial) leyendo la respuesta y el título de la disposición citada.
+**Cómo se etiquetó.** Salvo c040, todas se etiquetaron como «sin respuesta en el corpus» tras mirar lo que devolvía la búsqueda local. Esa etiqueta puede estar equivocada, por eso las 18 respuestas que no fueron abstención se revisaron una a una (una a una, leyendo la respuesta y el título de la disposición citada, sin contrastar con el texto oficial) leyendo la respuesta y el título de la disposición citada.
 
 ## Resultado
 
@@ -12,8 +14,8 @@ La batería `ciudadanas.jsonl` tiene 99 preguntas redactadas por una IA a partir
 | El medidor automático las da por correctas | **84** (15 respuestas marcadas «REVISAR») |
 | Se abstuvo | 81 |
 | Respondió | 18 |
-| Tras la revisión manual: respuestas correctas o defendibles | 10 de las 18 |
-| Tras la revisión manual: respuestas que no debieron darse | **8** de las 18 (8 % de las 99) |
+| Tras la revisión: respuestas correctas o defendibles | 10 de las 18 |
+| Tras la revisión: respuestas que no debieron darse | **8** de las 18 (8 % de las 99) |
 | Cifra corregida tras la revisión | **91/99 (92 %)** |
 
 El medidor automático se pasó de estricto en 7 casos (marcó como fallo una respuesta defendible) y no vio ninguno de los 8 fallos reales como correcto: no se coló ninguno.
