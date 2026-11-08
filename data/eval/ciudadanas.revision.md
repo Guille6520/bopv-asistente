@@ -2,7 +2,7 @@
 
 La batería `ciudadanas.jsonl` tiene 99 preguntas redactadas por una IA a partir de los temas más consultados en Zuzenean (vivienda, educación, asuntos sociales) y los trámites más buscados en euskadi.eus. Están marcadas `owner_approved`: las aprobó el propietario del proyecto sin contrastarlas una a una con el texto oficial. No son preguntas de personas reales.
 
-**Cómo se etiquetó.** Salvo c040, todas se etiquetaron como «sin respuesta en el corpus» tras mirar lo que devolvía la búsqueda local. Esa etiqueta puede estar equivocada, por eso las 18 respuestas que no fueron abstención se revisaron una a una (por quien escribe este informe, no por el propietario) leyendo la respuesta y el título de la disposición citada.
+**Cómo se etiquetó.** Salvo c040, todas se etiquetaron como «sin respuesta en el corpus» tras mirar lo que devolvía la búsqueda local. Esa etiqueta puede estar equivocada, por eso las 18 respuestas que no fueron abstención se revisaron una a una (por Claude, un asistente de IA, leyendo la respuesta y el título de la disposición citada, sin contrastar con el texto oficial) leyendo la respuesta y el título de la disposición citada.
 
 ## Resultado
 
@@ -47,5 +47,5 @@ El patrón es siempre el mismo: **la pregunta es genérica y el sistema contesta
 ## Qué enseña
 
 1. Ante preguntas ciudadanas, el asistente **se abstiene casi siempre (82 %) y se equivoca poco (8 %)**, pero los fallos son del tipo más peligroso: respuestas con cita literal verdadera que no responden a lo preguntado, o responden de otra entidad. El verificador de citas no los detecta por diseño, y el revisor los dejó pasar.
-2. Es el mismo defecto que se vio en las 200 preguntas de generalización (g052, g097, g018): **entidad o programa equivocado con cita literal**.
+2. Es el mismo defecto que se vio en las 200 preguntas de generalización (g052, g018 y g016): **entidad o programa equivocado con cita literal**.
 3. Mejora posible, sin medir todavía: que el revisor rechace una respuesta cuando la pregunta es genérica y la respuesta se apoya en un programa que la pregunta no nombra. Hay que medirla contra las 50 originales para no perder respuestas buenas.
