@@ -3,7 +3,7 @@ export const CREW = {
   ingestor: {
     name: 'Txomin', trade: 'Descargador del muelle', temper: 'gruñón',
     card: 'Descargo lo que llega. No pregunto, no opino.',
-    job: 'Descarga y trocea las disposiciones del boletín',
+    job: 'Descarga las disposiciones del boletín y hace el chunking (las divide en fragmentos)',
     say: { working: 'Ya voy, ya voy.', ok: 'Descargado. De nada.', warn: 'Esto ha llegado torcido.', error: 'Se ha atascado la grúa. Yo no he sido.' },
   },
   retriever: {

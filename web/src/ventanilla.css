@@ -1,0 +1,29 @@
+/* La Ventanilla: papel de oficio azulado + dos tintas de tampón (azul y granate). Sobrescribe los tokens de style.css;
+   los nombres --rust y --green se conservan por compatibilidad (aquí son el granate y el azul de tampón).
+   El tema «La Fábrica» es style.css tal cual (sin este bloque). */
+:root[data-tema="ventanilla"] {
+  --paper: #e3e8ec;
+  --paper-2: #d3dbd8;
+  --card: #f8f9f4;
+  --manila: #e6d6a6;
+  --ink: #1b1b1f;
+  --muted: #454b57;
+  --rust: #9c2230;
+  --rust-l: #e2a7ad;
+  --green: #1d3f7a;
+  --green-l: #a9bbdb;
+  --focus: #8a4b00;
+  --f-display: "Special Elite", "Courier New", monospace;
+  --f-stamp: "Special Elite", "Courier New", monospace;
+}
+:root[data-tema="ventanilla"] h1 { font-size: clamp(2.6rem, 10.5vw, 6rem); letter-spacing: 0.01em; line-height: 1; text-shadow: 3px 3px 0 var(--green); }
+:root[data-tema="ventanilla"] h2, :root[data-tema="ventanilla"] h3 { letter-spacing: 0.01em; }
+:root[data-tema="ventanilla"] .plate-title i, :root[data-tema="ventanilla"] .crew-h i { font-style: normal; }
+:root[data-tema="ventanilla"] .sheet::after { background: radial-gradient(circle, var(--green) 1.2px, transparent 1.5px) 0 0 / 6px 6px; opacity: 0.8; }
+:root[data-tema="ventanilla"] .agents button { background-image: repeating-linear-gradient(transparent 0 23px, rgba(29, 63, 122, 0.2) 23px 24px); }
+:root[data-tema="ventanilla"] .ficha { background-image: repeating-linear-gradient(transparent 0 23px, rgba(29, 63, 122, 0.22) 23px 24px); }
+:root[data-tema="ventanilla"] .eng { background-color: #eef0ee; background-image: var(--grain), repeating-linear-gradient(transparent 0 27px, rgba(29, 63, 122, 0.25) 27px 28px); }
+:root[data-tema="ventanilla"] #canvas-wrap { background-color: var(--paper-2); }
+:root[data-tema="ventanilla"] #canvas-wrap[data-layout="tall"] { height: min(165vw, 900px); }
+:root[data-tema="ventanilla"] .stamp { border-style: solid; border-width: 4px; border-radius: 10px; }
+:root[data-tema="ventanilla"] .stamp-null { border-width: 6px; }
