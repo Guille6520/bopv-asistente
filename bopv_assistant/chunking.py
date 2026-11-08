@@ -1,4 +1,4 @@
-"""Troceado de las disposiciones del BOPV: un fragmento por artículo, con ventanas para los muy largos."""
+"""Chunking de las disposiciones del BOPV: un fragmento (chunk) por artículo, con ventanas para los muy largos."""
 import json
 import re
 from dataclasses import dataclass, field
