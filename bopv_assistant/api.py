@@ -5,6 +5,7 @@ Variables (todas opcionales): DAILY_LIMIT_PER_IP (5), DAILY_LIMIT_GLOBAL (300), 
 ALLOWED_ORIGINS (lista separada por comas; por defecto solo localhost), API_DB_PATH (data/api.sqlite).
 """
 import hashlib
+import logging
 import os
 import re
 import sqlite3
@@ -16,12 +17,13 @@ from typing import Callable
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from . import trace
 from .llm_router import AllProvidersFailed
 
 MAX_QUESTION_CHARS = 300
+logger = logging.getLogger(__name__)
 DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
 
 
@@ -127,11 +129,16 @@ def create_app(answer_fn: Callable | None = None, store: Store | None = None) ->
     @app.post("/ask", response_model=AskResponse)
     def ask(body: AskRequest, request: Request) -> AskResponse:
         question = body.question.strip()
+        if len(question) < 5:  # el mínimo de AskRequest se evalúa antes del strip: cinco espacios llegarían como pregunta vacía
+            raise HTTPException(422, "La pregunta es demasiado corta.")
         key = hashlib.sha256(_normalize(question).encode()).hexdigest()
         cached = store.get_cached(key, ttl_hours)
         if cached:
             # Una respuesta repetida no cuesta una llamada al modelo ni gasta el cupo del visitante.
-            return AskResponse.model_validate_json(cached).model_copy(update={"cached": True})
+            try:
+                return AskResponse.model_validate_json(cached).model_copy(update={"cached": True})
+            except ValidationError:  # caché de un esquema antiguo o corrupta: se ignora y se responde de nuevo
+                logger.warning("respuesta en caché no válida; se descarta")
 
         visitor = _visitor_id(request)
         rejected = store.take(visitor, per_visitor, global_cap)
@@ -147,6 +154,7 @@ def create_app(answer_fn: Callable | None = None, store: Store | None = None) ->
             store.refund(visitor)
             raise HTTPException(503, "Los modelos gratuitos están saturados ahora mismo. Prueba en unos minutos.") from None
         except Exception:
+            logger.exception("fallo al responder run_id=%s", run_id)  # sin el texto de la pregunta
             store.refund(visitor)
             raise HTTPException(500, "Error interno al responder.") from None
 

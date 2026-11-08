@@ -214,3 +214,37 @@ def test_non_json_reply_counts_as_a_model_failure(tmp_path):
 
     result = make_router(handler, tmp_path).complete("answer", MESSAGES, agent="test")
     assert result.provider == "b"
+
+
+def test_a_rejected_request_does_not_cool_down_the_model(tmp_path):
+    calls = []
+
+    def handler(request):
+        calls.append(request.url.host)
+        return httpx.Response(400) if len(calls) == 1 else ok("segunda")
+
+    router = make_router(handler, tmp_path)
+    router.complete("answer", MESSAGES, agent="test")                  # a rechaza (400) y responde b
+    assert router.complete("answer", MESSAGES, agent="test").provider == "a"   # a sigue disponible: un 400 es de esa llamada
+
+
+def test_a_timeout_cools_down_only_briefly(tmp_path):
+    from bopv_assistant.llm_router import TRANSIENT_COOLDOWN_SECONDS
+
+    def handler(request):
+        if request.url.host == "a.test":
+            raise httpx.ReadTimeout("lento")
+        return ok()
+
+    router = make_router(handler, tmp_path)
+    router.complete("answer", MESSAGES, agent="test")
+    assert 0 < router._cooling("a", "model-a", 0) <= TRANSIENT_COOLDOWN_SECONDS
+
+
+def test_unexpected_content_shape_is_a_model_failure_not_a_crash(tmp_path):
+    def handler(request):
+        if request.url.host == "a.test":
+            return httpx.Response(200, json={"choices": [{"message": {"content": [{"type": "text", "text": "x"}]}}], "usage": "n/a"})
+        return ok("desde b")
+
+    assert make_router(handler, tmp_path).complete("answer", MESSAGES, agent="test").provider == "b"
