@@ -62,8 +62,8 @@ Motivo: hoy es el único proveedor con claves configuradas. Se pensó para vario
 
 ## Evaluación
 
-**17. Cuatro baterías con estados de validación distintos.**
-Alternativa: una sola batería de 50. Motivo: 50 preguntas redactadas con IA a partir del corpus se parecen demasiado a los textos y las usé para desarrollar; hacía falta otra, de preguntas «como las haría la gente», que no se hubiera visto al diseñar. Las 50 están validadas por una persona (`validated`); las de generalización, las de robustez y los ataques no (`auto_verified` o pendientes) y el informe las separa. Resultado: 91 % en 195 preguntas, con un intervalo de confianza del 95 % de 86 a 94 %.
+**17. Varias baterías, cada una con su origen, su validación y su línea base.**
+Alternativa: una sola batería de 50. Motivo: las 50 se usaron para desarrollar y se parecen mucho a los textos de los que salen; hacía falta medir también con preguntas que no se hubieran visto al diseñar, en lenguaje de calle, sin respuesta, con ataques y con anexos. El origen y la validación de cada batería están en [evaluacion.md](evaluacion.md), con un resultado de 50/50 en las 50 originales y 88/104 en las 104 preguntas de generalización que tienen respuesta.
 
 **18. Un corredor paciente que no cuenta como fallo lo que no pudo evaluar.**
 Alternativa: contar el error del proveedor como respuesta incorrecta. Motivo: varias mediciones iniciales (3/50, 1/42, 7/50) eran artefactos de límites de uso, no del asistente. El corredor espera ante las caídas, guarda tras cada pregunta (`--resume`), y excluye de las métricas lo que no pudo evaluar.
@@ -90,6 +90,12 @@ Alternativa: indexarlos siempre, o seguir ignorándolos. Motivo: la API da la UR
 
 **25. Una batería «ciudadana» de preguntas que casi nunca se pueden contestar.**
 Alternativa: más preguntas generadas desde el texto del boletín, o preguntas reales de un servicio de atención. Motivo: las generadas desde el texto se parecen a los documentos y hacen subir la nota; lo que ve una persona real es lo contrario, preguntas genéricas sobre trámites que el BOPV no contesta. Las preguntas reales de Zuzenean no son públicas (solo hay totales por tema), así que la batería (`ciudadanas.jsonl`, 99 preguntas) se escribió desde los temas más consultados, y se etiqueta como redactada por IA y aprobada por el propietario, no como «de personas reales». Evidencia: se abstuvo en 81 de 99; tras revisar a mano las 18 respuestas, 8 no debieron darse, siempre con el mismo patrón (pregunta genérica contestada con un programa concreto que no nombraba). Es el defecto que más queda por cerrar.
+
+**26. Cada informe lleva la línea base de «abstenerse siempre».**
+Alternativa: informar solo la exactitud global. Motivo: una auditoría de las baterías mostró que un asistente que se abstiene siempre sacaba 42/42 en los ataques, 47 % en la generalización y 99 % en las ciudadanas, así que esas cifras globales no distinguían un asistente bueno de uno inútil. Ahora el informe incluye esa línea base y la exactitud que importa es la de las preguntas con respuesta (88/104 en la generalización). La auditoría corrigió además el medidor: NFKD, límites de palabra, acertar exige la cita correcta y una negativa solo cuenta si abre la respuesta y no añade cifras. Detalle y efectos en [evaluacion.md](evaluacion.md).
+
+**27. El revisor rechaza respuestas de un caso concreto a una pregunta general.**
+Alternativa: dejarlo como estaba. Motivo: el fallo que quedaba, con cita real y respuesta equivocada, era contestar una pregunta general («¿cómo me apunto en Etxebide?») con una promoción o convocatoria concreta que la pregunta no nombra. Se añadió esa regla al prompt del revisor. Evidencia: las 50 originales siguen en 50/50 y la generalización con respuesta pasa de 85/104 a 88/104 (dentro del ruido entre ejecuciones); en las ciudadanas las respuestas bajan de 18 a 4. La regla se diseñó viendo los fallos de las baterías ciudadana y de FAQs, así que su mejora en esas dos es «dentro de la muestra». Las FAQs oficiales no cambian: sigue habiendo 3 respuestas de ese tipo.
 
 ## Qué haría con más presupuesto
 
