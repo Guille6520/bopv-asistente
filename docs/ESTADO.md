@@ -20,7 +20,7 @@ Qué hay montado, cómo probarlo en 10 minutos y qué depende de ti. Todo está 
 Desde `D:\bopv-asistente`:
 
 ```bash
-.venv\Scripts\python -m pytest                                   # 54 pruebas, sin claves
+.venv\Scripts\python -m pytest                                   # 84 pruebas, sin claves
 .venv\Scripts\python -m bopv_assistant.smoke                     # cada modelo y cada clave por separado
 .venv\Scripts\python -m bopv_assistant.ask "¿Qué plazo hay para presentar solicitudes en la convocatoria de ayudas STEAM Euskadi para centros educativos?"
 ```
