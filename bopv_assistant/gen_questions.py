@@ -308,6 +308,16 @@ def collect(pool: ThreadPoolExecutor, fn, inputs: list, target: int, label: str,
     return items
 
 
+EUSKERA_NOTE = ("\nIDIOMA: escribe las preguntas EN EUSKERA, como las escribiría una persona vascohablante (el texto de la disposición está en euskera; "
+                "los ejemplos de estilo en castellano son solo orientativos). La referencia y «evidence» también en euskera.")
+
+
+def use_basque() -> None:
+    """Cambia los prompts de redacción a euskera: las preguntas se escriben en euskera sobre el corpus en euskera."""
+    global GEN_SYSTEM, OOC_SYSTEM, FP_SYSTEM
+    GEN_SYSTEM, OOC_SYSTEM, FP_SYSTEM = GEN_SYSTEM + EUSKERA_NOTE, OOC_SYSTEM + EUSKERA_NOTE, FP_SYSTEM + EUSKERA_NOTE
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Genera preguntas de evaluación nuevas y las verifica por código")
     parser.add_argument("--out", type=Path, default=EVAL_DIR / "ampliacion.jsonl")
@@ -318,13 +328,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--prefix", default="h")
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--cache-dir", type=Path, default=Path("data/gen_cache"))
+    parser.add_argument("--lang", choices=["es", "eu"], default="es", help="idioma de las preguntas y del corpus (eu: data/raw_eu)")
     args = parser.parse_args(argv)
+    if args.lang == "eu":
+        use_basque()
+        os.environ.setdefault("BOPV_DATA_GLOB", "data/raw_eu/*.eu.jsonl")
+        os.environ.setdefault("BOPV_EMBEDDINGS", "off")
 
     paths = sorted(Path(p) for p in glob.glob(os.environ.get("BOPV_DATA_GLOB", "data/raw_big/*.es.jsonl")))
-    index = HybridIndex.build(paths, FastEmbedder())
+    index = HybridIndex.build(paths, FastEmbedder() if os.environ.get("BOPV_EMBEDDINGS", "off") == "on" else None)  # como el sistema: solo BM25 por defecto
     acts = index.acts
     gen = Generator(LLMRouter(), acts, index, args.cache_dir, args.seed)
-    used = used_act_ids()
+    used = used_act_ids() if args.lang == "es" else set()  # el euskera es una batería aparte: puede repetir disposiciones
     candidates = [k for k, a in acts.items() if k not in used and len(a["text"]) >= 600 and a["text"].count("Véase el .PDF") <= 4]
     gen.rng.shuffle(candidates)
     print(f"{len(candidates)} disposiciones disponibles (no usadas por otras baterías)", flush=True)

@@ -77,6 +77,22 @@ Lo que se desprende:
 
 **Puerta A: superada para la recuperación.** Con BM25 (o palabra + e5-large) el euskera queda a menos de un punto y medio del castellano en recall@10 sobre este benchmark. Queda abierta la pregunta de la paráfrasis.
 
+## Resultados de la Fase 1: respuesta en euskera con modelos gratuitos (10 de noviembre de 2026)
+
+Batería `data/eval/euskera.jsonl`: 112 preguntas escritas en euskera con el generador del proyecto (`gen_questions --lang eu`) sobre el corpus en euskera (`data/raw_eu`, 685 disposiciones): 80 con respuesta, 12 de premisa falsa, 20 fuera de corpus. Evidencia literal comprobada por código y filtro de ambigüedad, como en castellano. Recuperación solo BM25, mismos modelos gratuitos de NVIDIA, sin juez LLM; el asistente contesta y cita en euskera (`BOPV_LANG=eu`).
+
+| Métrica | Euskera | Línea base «abstenerse siempre» |
+|---|---|---|
+| Exactitud global | **81/112 (72 %)** | 29 % |
+| Con respuesta | 49/80 (61 %) | 0 % |
+| Cita correcta cuando responde | 62/67 (93 %) | |
+| Abstención correcta (premisa falsa + fuera de corpus) | **32/32 (100 %)** | |
+| Abstención indebida | 13/80 (16 %) | |
+
+Lectura: los modelos gratuitos **leen y citan euskera con fiabilidad** (93 % de citas correctas cuando responden; nunca contestan lo que no consta), pero se abstienen más que en castellano (16 % frente a 8 %) y aciertan menos con respuesta (61 % frente a 77 % en la ampliación en castellano). Parte del hueco es del medidor: `must_contain` compara cadenas literales y el euskera declina las palabras («17koa», «María Jesús Carmen San José López» partido o con otro caso), y los fallos de ese tipo no se han revisado uno a uno. Una prueba con modelos de pago o un revisor de fallos permitiría separar error real y error de medición.
+
+Decisión (puerta B): el modelo gratuito **es suficiente como punto de partida** para una versión en euskera con abstención segura. Sigue pendiente revisar los fallos y la interfaz con selector de idioma.
+
 ## Plan por fases
 
 **Fase 0: recuperación en euskera (hecha el 10 de noviembre; resultados arriba).**
