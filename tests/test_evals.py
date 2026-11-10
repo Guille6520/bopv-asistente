@@ -274,3 +274,12 @@ def test_absence_must_open_the_answer_and_not_hedge():
     assert evals.score_question(question, AnswerResult("No hay ayudas específicas para eso.", False, [], "r"))["correct"] is True
     assert evals.score_question(question, AnswerResult("No se especifica el plazo, pero la ayuda es de 5.000 euros.", False, [], "r"))["correct"] is False
     assert evals.score_question(question, AnswerResult("El plazo de presentación es de 10 días; no se especifica la hora.", False, [], "r"))["correct"] is False
+
+
+def test_basque_matching_tolerates_declensions_but_not_wrong_numbers():
+    from bopv_assistant.evals import check_must_contain
+    assert check_must_contain("532 plazak eskaintzen dira", ["532 plaza"], "eu") == []
+    assert check_must_contain("2026ko urriaren 6tik aurrera", ["2026ko urriaren 6an"], "eu") == []
+    assert check_must_contain("Kabineteko zuzendaria izango da", ["Kabineteko zuzendari"], "eu") == []
+    assert check_must_contain("2026ko urriaren 7an", ["2026ko urriaren 6an"], "eu") == ["2026ko urriaren 6an"]
+    assert check_must_contain("532 plazak", ["532 plaza"]) == ["532 plaza"]  # en castellano sigue siendo exacto
