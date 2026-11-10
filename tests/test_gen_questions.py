@@ -66,3 +66,10 @@ def test_result_files_are_not_read_as_batteries(tmp_path):
     (tmp_path / "results.jsonl").write_text(json.dumps({"question_id": "q1", "correct": True}) + "\n", encoding="utf-8")   # sin «question»: resultados, no preguntas
     (tmp_path / "otra.results.jsonl").write_text(json.dumps({"question_id": "q2"}) + "\n", encoding="utf-8")
     assert [row["question"] for row in gen.battery_rows(tmp_path)] == ["¿Plazo?"]
+
+
+def test_false_premise_candidates_are_reserved_and_never_overlap_the_answerable_ones():
+    candidates = [f"2026/09/{i}" for i in range(60)]
+    answerable, premise = gen.split_candidates(candidates, 200, 10)       # pocas disposiciones para lo pedido: aun así quedan para premisa falsa
+    assert premise and not set(answerable) & set(premise) and len(answerable) + len(premise) == 60
+    assert gen.split_candidates(candidates, 5, 0) == (candidates[:10], [])

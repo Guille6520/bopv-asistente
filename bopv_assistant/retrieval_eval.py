@@ -66,7 +66,7 @@ def load_corpus(docs_path: Path, domain: str | None) -> tuple[list, dict]:
         doc = json.loads(line)
         if domain and doc.get("domain") != domain:
             continue
-        title = re.split(r"(?<=[.:])\s", doc["text"].strip(), maxsplit=1)[0][:160]
+        title = doc.get("title") or re.split(r"(?<=[.:])\s", doc["text"].strip(), maxsplit=1)[0][:160]
         chunks += chunk_act({"id": str(doc["text_id"]), "title": title, "text": doc["text"]})
         texts[str(doc["text_id"])] = doc["text"]
     return chunks, texts

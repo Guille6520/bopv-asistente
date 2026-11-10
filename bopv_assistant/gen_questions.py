@@ -50,7 +50,7 @@ Devuelve SOLO un JSON: una lista de objetos con estos campos:
 "question": la pregunta;
 "reference_answer": respuesta completa en una frase, con el dato;
 "evidence": extracto copiado LITERALMENTE del texto (carácter por carácter, entre 6 y 40 palabras) que contiene el dato;
-"must_contain": lista de 1 a 3 cadenas clave (cifras, fechas, nombres) que cualquier respuesta correcta debe contener; alternativas de escritura separadas por «|» dentro de una misma cadena (p. ej. "15 dias habiles|quince dias habiles");
+"must_contain": lista de 1 o 2 cadenas clave: SOLO el dato que la pregunta pide (la cifra, la fecha, el nombre), nunca datos que la pregunta no pide ni expresiones como «BOPV» o un cargo que no se pregunta; alternativas de escritura separadas por «|» dentro de una misma cadena (p. ej. "15 dias habiles|quince dias habiles");
 "type": "cifra" | "fecha" | "requisito" | "organismo" | "comparación"."""
 
 AMBIG_SYSTEM = """Eres un revisor de preguntas de evaluación. Recibes una PREGUNTA, la disposición OBJETIVO que la responde (con su respuesta de referencia) y varias OTRAS disposiciones parecidas.
@@ -288,6 +288,14 @@ def dedupe(items: list[dict], known: set[str]) -> list[dict]:
     return out
 
 
+def split_candidates(candidates: list[str], answerable: int, false_premise: int) -> tuple[list[str], list[str]]:
+    """Reparte las disposiciones sin usar entre las preguntas con respuesta y las de premisa falsa, sin solaparlas.
+    Las de premisa falsa se reservan al final (hasta 4 por pregunta pedida y un tercio como máximo) para que nunca se queden sin ninguna."""
+    reserved = min(false_premise * 4, len(candidates) // 3) if false_premise else 0
+    cut = len(candidates) - reserved
+    return candidates[:cut][: answerable * 2], candidates[cut:]
+
+
 def collect(pool: ThreadPoolExecutor, fn, inputs: list, target: int, label: str, batch: int = 8) -> list[dict]:
     """Procesa las entradas por tandas y se detiene al llegar al objetivo, sin lanzar llamadas de más al modelo."""
     items: list[dict] = []
@@ -323,11 +331,10 @@ def main(argv: list[str] | None = None) -> int:
 
     known = {normalize(row["question"]) for row in battery_rows()}
 
-    answer_acts = candidates[: args.answerable * 2]  # cada disposición da como mucho 2 y los filtros descartan más de la mitad
-    premise_acts = candidates[args.answerable * 2: args.answerable * 2 + args.false_premise * 8]
+    answer_acts, premise_acts = split_candidates(candidates, args.answerable, args.false_premise)  # cada disposición da como mucho 2 preguntas y los filtros descartan más de la mitad
     with ThreadPoolExecutor(args.workers) as pool:
         answerable = collect(pool, gen.answerable_for, answer_acts, args.answerable, "con respuesta")
-        out_of_corpus = collect(pool, gen.out_of_corpus_batch, list(range(max(1, args.out_of_corpus // 5))), args.out_of_corpus, "fuera de corpus")
+        out_of_corpus = collect(pool, gen.out_of_corpus_batch, list(range(-(-args.out_of_corpus // 5))), args.out_of_corpus, "fuera de corpus")
         false_premise = collect(pool, gen.false_premise_for, premise_acts, args.false_premise, "premisa falsa")
     answerable = dedupe(answerable, known)[: args.answerable]
     false_premise = dedupe(false_premise, known)[: args.false_premise]
