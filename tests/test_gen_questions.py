@@ -59,3 +59,10 @@ def test_used_act_ids_reads_every_battery_except_results_and_the_expansion(tmp_p
     (tmp_path / "a.results.jsonl").write_text(json.dumps({"act_ids": ["2026/09/9"]}) + "\n", encoding="utf-8")
     (tmp_path / "ampliacion.jsonl").write_text(json.dumps({"act_ids": ["2026/09/8"]}) + "\n", encoding="utf-8")
     assert gen.used_act_ids(tmp_path) == {"2026/09/1"}
+
+
+def test_result_files_are_not_read_as_batteries(tmp_path):
+    (tmp_path / "bateria.jsonl").write_text(json.dumps({"question": "¿Plazo?", "act_ids": ["2026/09/1"]}) + "\n", encoding="utf-8")
+    (tmp_path / "results.jsonl").write_text(json.dumps({"question_id": "q1", "correct": True}) + "\n", encoding="utf-8")   # sin «question»: resultados, no preguntas
+    (tmp_path / "otra.results.jsonl").write_text(json.dumps({"question_id": "q2"}) + "\n", encoding="utf-8")
+    assert [row["question"] for row in gen.battery_rows(tmp_path)] == ["¿Plazo?"]
