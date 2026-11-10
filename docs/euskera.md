@@ -102,7 +102,7 @@ Lectura: los modelos gratuitos **leen y citan euskera con fiabilidad** (93 % de 
 
 Con las nueve primeras contadas como aciertos, la exactitud pasa a **90/112 (80 %)** y con respuesta a **58/80 (72 %)**, frente al 77 % en castellano. El hueco real son las abstenciones (13): la mayoría son preguntas muy escuetas («zein da idazkariaren izena eta potsua») sin nombre de convocatoria, que en castellano también cuestan; no hay ninguna respuesta inventada con citas falsas. Los resultados guardados no se han modificado: la cifra oficial de la batería sigue siendo 81/112 y esta es la lectura corregida. El medidor ya tolera declinaciones (`lang: eu` en la pregunta: palabras por prefijo, terminaciones cortas pegadas a una cifra como comodín, cifras exactas; función `basque_match` en `evals.py`, con prueba). Corregido solo por código y sin tocar las respuestas guardadas: **85/112 (76 %)**, con respuesta **53/80 (66 %)**; la diferencia con la lectura manual (90/112) son los casos en que el generador exigió datos que la pregunta no pedía o un sinónimo (`795 m` / `795 metroko`).
 
-Decisión (puerta B): el modelo gratuito **es suficiente como punto de partida** para una versión en euskera con abstención segura. Sigue pendiente revisar los fallos y la interfaz con selector de idioma.
+Decisión (puerta B): el modelo gratuito **es suficiente como punto de partida** para una versión en euskera con abstención segura. Hecho: la API acepta `lang` (`es`/`eu`; índice y caché por idioma, `data/raw_eu` o `BOPV_DATA_GLOB_EU`) y la web tiene un selector ES/EU junto a la pregunta. Para publicar la versión en euskera hace falta desplegar el corpus `data/raw_eu` (se ingiere con `ingest --lang eu`).
 
 ## Plan por fases
 

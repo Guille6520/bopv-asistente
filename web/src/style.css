@@ -197,3 +197,5 @@ td small { overflow-wrap: anywhere; }
 td.cost { white-space: nowrap; }
 @media (forced-colors: active) { .hole.used { forced-color-adjust: none; background: CanvasText; color: Canvas; } }
 @media (max-width: 560px) { .masthead-tools { width: 100%; align-items: stretch; } .theme-switch { width: 100%; } .eng { max-height: none; } }
+
+#lang { font: inherit; padding: 0 .5rem; margin-right: .4rem; }

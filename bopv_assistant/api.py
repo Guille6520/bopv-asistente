@@ -13,7 +13,7 @@ import threading
 import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -29,6 +29,7 @@ DEFAULT_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=5, max_length=MAX_QUESTION_CHARS)
+    lang: Literal["es", "eu"] = "es"  # idioma del corpus y de la respuesta
 
 
 class CitationOut(BaseModel):
@@ -116,9 +117,9 @@ def create_app(answer_fn: Callable | None = None, store: Store | None = None) ->
     ttl_hours = float(os.environ.get("CACHE_TTL_HOURS", "24"))
     store = store or Store(Path(os.environ.get("API_DB_PATH", "data/api.sqlite")))
 
-    def default_answer(question: str, run_id: str):
+    def default_answer(question: str, run_id: str, lang: str = "es"):
         from .answer import answer  # import diferido: carga el índice solo cuando hace falta
-        return answer(question, run_id=run_id)
+        return answer(question, run_id=run_id, lang=lang)
 
     ask_fn = answer_fn or default_answer
 
@@ -131,7 +132,7 @@ def create_app(answer_fn: Callable | None = None, store: Store | None = None) ->
         question = body.question.strip()
         if len(question) < 5:  # el mínimo de AskRequest se evalúa antes del strip: cinco espacios llegarían como pregunta vacía
             raise HTTPException(422, "La pregunta es demasiado corta.")
-        key = hashlib.sha256(_normalize(question).encode()).hexdigest()
+        key = hashlib.sha256((body.lang + ':' + _normalize(question)).encode()).hexdigest()  # la misma pregunta en otro idioma es otra entrada
         cached = store.get_cached(key, ttl_hours)
         if cached:
             # Una respuesta repetida no cuesta una llamada al modelo ni gasta el cupo del visitante.
@@ -149,7 +150,7 @@ def create_app(answer_fn: Callable | None = None, store: Store | None = None) ->
 
         run_id = trace.new_run_id()
         try:
-            result = ask_fn(question, run_id)
+            result = ask_fn(question, run_id) if body.lang == "es" else ask_fn(question, run_id, lang=body.lang)
         except AllProvidersFailed:
             store.refund(visitor)
             raise HTTPException(503, "Los modelos gratuitos están saturados ahora mismo. Prueba en unos minutos.") from None

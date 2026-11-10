@@ -95,3 +95,18 @@ def test_blank_question_is_rejected_after_strip():
     from bopv_assistant.api import create_app
     client = TestClient(create_app(answer_fn=lambda q, run_id: None))
     assert client.post("/ask", json={"question": "      "}).status_code == 422
+
+
+def test_language_is_passed_on_and_cached_separately(tmp_path):
+    seen = []
+
+    def fake(question, run_id, lang="es"):
+        seen.append(lang)
+        return AnswerResult("Hilabete bat." if lang == "eu" else "Un mes.", False, [], run_id)
+
+    client = TestClient(create_app(answer_fn=fake, store=Store(tmp_path / "api.sqlite")))
+    assert client.post("/ask", json={**QUESTION}).json()["text"] == "Un mes."
+    assert client.post("/ask", json={**QUESTION, "lang": "eu"}).json()["text"] == "Hilabete bat."
+    assert client.post("/ask", json={**QUESTION, "lang": "eu"}).json()["cached"] is True
+    assert seen == ["es", "eu"]
+    assert client.post("/ask", json={**QUESTION, "lang": "fr"}).status_code == 422

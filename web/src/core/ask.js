@@ -35,7 +35,7 @@ function shape(j) {
   };
 }
 
-export async function ask(question) {
+export async function ask(question, lang = 'es') {
   if (!remaining()) return { error: 'Has alcanzado el límite diario. Vuelve mañana.' };
   if (!API) {
     await new Promise((r) => setTimeout(r, 700));
@@ -43,7 +43,7 @@ export async function ask(question) {
     return { demo: true, ...DEMO };
   }
   try {
-    const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question }), signal: AbortSignal.timeout(30000) });
+    const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, lang }), signal: AbortSignal.timeout(30000) });
     if (r.status === 429 || r.status === 503) {
       // El servidor explica el motivo (límite del visitante, cupo global o modelos gratuitos saturados).
       const detail = (await r.json().catch(() => ({}))).detail;
