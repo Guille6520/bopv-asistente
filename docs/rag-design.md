@@ -102,6 +102,18 @@ Limitaciones de la extracción: `pypdf` aplana las tablas (cada fila queda en un
 
 Sesgo conocido: las preguntas las redactó una IA a partir del propio corpus, así que se parecen léxicamente a los textos y la recuperación sale más optimista que con preguntas de usuarios reales.
 
+### Ensayo: recuperación sin la rama vectorial (10 de noviembre)
+
+El análisis de recuperación en euskera (`docs/euskera.md`) mostró que el MiniLM actual estorba. Como control se midió en castellano con nuestras preguntas (144 con respuesta, 534 disposiciones, `data/eval/castellano_recuperacion.md`): el BM25 solo encuentra la disposición correcta entre los 10 primeros fragmentos el **100 %** de las veces; el sistema híbrido actual, el **93,1 %**. De punta a punta, con `BOPV_EMBEDDINGS=off` (solo BM25) y el mismo revisor:
+
+| Batería | Híbrido actual | Solo BM25 |
+|---|---|---|
+| 50 originales | 50/50 | 50/50 |
+| Generalización, con respuesta | 88/104 | 89/104 (abstenciones indebidas: 4 frente a 2) |
+| Generalización, global | 178/195 | 180/195 |
+
+Nueve preguntas cambian de resultado, en los dos sentidos: la diferencia está dentro del ruido entre ejecuciones. Conclusión: **la rama vectorial actual no aporta nada medible en nuestras baterías** y apagarla no empeora nada; simplifica el arranque (no hace falta el modelo de 220 MB ni embeber el corpus). Cautela: nuestras preguntas se generaron desde los textos y comparten vocabulario con ellos, lo que favorece al BM25; con preguntas más coloquiales o parafraseadas la rama vectorial podría aportar más. Por eso el interruptor existe pero **el valor por defecto sigue siendo la búsqueda híbrida** hasta decidirlo.
+
 ## Respuesta y verificación (`answer.py`)
 
 El modelo devuelve JSON (`abstain`, `answer`, `citations[{act_id, quote}]`). El verificador comprueba que cada `quote` aparece en el texto completo de la disposición citada, sin distinguir mayúsculas, acentos ni puntuación, y exige al menos 4 palabras. Si falta alguna cita, no hay citas, el JSON no se puede leer o el modelo se abstiene, el resultado es `abstained=True` con «No lo encuentro…». Es deliberadamente estricto: una cita inventada invalida toda la respuesta. Esto garantiza que lo citado existe, no que la respuesta se deduzca de la cita; eso lo mide la evaluación.

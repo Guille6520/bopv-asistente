@@ -69,7 +69,7 @@ Medidos con `bopv_assistant/retrieval_eval.py`: 1.363 consultas en euskera de `H
 Lo que se desprende:
 
 1. **El MiniLM actual no sirve para el euskera** (18,6 % solo) y, al fusionarlo con el BM25, **lo empeora mucho** (88,2 % a 49,0 % en el primer puesto). Con el sistema actual, el euskera funcionaría mal por la recuperación, antes de llegar al modelo.
-2. **En castellano también estorba, aunque menos**: el BM25 solo supera al sistema actual en nuestras preguntas (100 % frente a 93,1 % entre los 10 primeros). Es un hallazgo que va más allá del euskera y se está comprobando de punta a punta (ver `ESTADO.md`).
+2. **En castellano también estorba, aunque menos**: el BM25 solo supera al sistema actual en nuestras preguntas (100 % frente a 93,1 % entre los 10 primeros). Es un hallazgo que va más allá del euskera; de punta a punta, apagar la rama vectorial no empeora nada (50/50 y 89/104 frente a 88/104; ver `rag-design.md`).
 3. **Snowball no ayuda** (el stemmer unifica `dirulaguntza`, `dirulaguntzak` y `dirulaguntzen`, pero no `epea`, `epeak` y `epearen`); los **n-gramas empatan** con la palabra completa.
 4. **e5-large es el único modelo denso que funciona en euskera** (84,3 % solo), pero sumado al BM25 mejora menos de un punto y es **muy lento en una CPU** (71 minutos para indexar y consultar 2.582 fragmentos, con otra tarea corriendo; el corpus completo tiene muchos más).
 
