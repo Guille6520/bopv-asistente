@@ -53,7 +53,7 @@ La lista completa está en el README. Los más relevantes para retomar:
 
 ## Siguientes pasos razonables
 
-- **Decisión pendiente: la rama vectorial.** Con `BOPV_EMBEDDINGS=off` (solo BM25) los resultados de punta a punta son iguales o algo mejores y el euskera funciona; ver `rag-design.md`. Antes de cambiar el valor por defecto, medirlo con preguntas coloquiales o parafraseadas.
+- **Recuperación solo BM25 por defecto** (decisión 28). `BOPV_EMBEDDINGS=on` reactiva la rama vectorial. Pendiente: repetir las baterías largas con el nuevo valor por defecto y actualizar las copias de estudio.
 - **Producción:** la guía por fases, con los bloqueos y el criterio para abrir, está en [PRODUCCION.md](PRODUCCION.md).
 - **Anexos en PDF:** limitar cuántos fragmentos de anexo entran en el contexto (o puntuarlos aparte) y repetir las 50; si no bajan, activar `data/raw_pdf` por defecto.
 - **Plurales en la búsqueda:** `tokenize` convierte «bases» en `bas` pero «base» en `base`, y «importes»/«importe» igual. Una normalización que unifique singular y plural podría mejorar BM25; hay que medirla contra las 50 y la generalización antes de adoptarla.

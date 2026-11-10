@@ -225,8 +225,8 @@ def default_index() -> HybridIndex:
             paths = sorted(Path(".").glob(os.environ.get("BOPV_DATA_GLOB", DATA_GLOB)))
             if not paths:
                 raise FileNotFoundError("No hay datos en data/raw; ejecuta primero bopv_assistant.ingest")
-            # BOPV_EMBEDDINGS=off deja solo el BM25 (para medir lo que aporta la rama vectorial); por defecto, búsqueda híbrida
-            _default_index = HybridIndex.build(paths, None if os.environ.get("BOPV_EMBEDDINGS", "on") == "off" else FastEmbedder())
+            # por defecto solo BM25 (decisión 28: la rama vectorial no aportaba nada medible); BOPV_EMBEDDINGS=on reactiva la búsqueda híbrida
+            _default_index = HybridIndex.build(paths, FastEmbedder() if os.environ.get("BOPV_EMBEDDINGS", "off") == "on" else None)
         return _default_index
 
 

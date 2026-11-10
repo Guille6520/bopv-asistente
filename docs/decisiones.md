@@ -104,3 +104,12 @@ Alternativa: dejarlo como estaba. Motivo: el fallo que quedaba, con cita real y 
 - Resolver la competencia de los fragmentos de anexo en el contexto y activar los PDFs por defecto si las 50 originales no empeoran.
 - Comprobar la vigencia de una norma (si fue modificada o derogada después).
 - Un índice persistente y una ingesta incremental para años de boletines, y volver a medir con ese corpus.
+
+## 28. La recuperación pasa a ser solo BM25
+
+**Qué.** El índice por defecto deja de usar la rama vectorial (MiniLM); `BOPV_EMBEDDINGS=on` la reactiva.
+
+**Por qué.** Midiendo la disposición correcta entre los 10 primeros fragmentos con 144 consultas: BM25 solo 100 % (98,6 % con las consultas reescritas en lenguaje cotidiano), híbrido 93,1 % (93,8 %), MiniLM solo 84 % (81 %). De punta a punta: 50/50 en ambos y 89/104 frente a 88/104 en generalización. Además simplifica el arranque y funciona en euskera, donde MiniLM falla (39 % de recall@10).
+
+**Límite.** Las consultas se generaron a partir de los textos y comparten vocabulario con ellos; con preguntas muy alejadas del vocabulario oficial la rama vectorial podría aportar algo.
+
