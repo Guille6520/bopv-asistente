@@ -64,8 +64,9 @@
     <h2 id="ask-h">Pregunta al asistente <small data-slot="askSmall">ventanilla abierta de lunes a siempre</small></h2>
     <div class="ask-grid">
       <form id="ask-form">
-        <label for="q">Una pregunta sobre el BOPV, en castellano. Si no consta en el boletín, lo dirá.</label>
+        <label for="q" id="q-label">Una pregunta sobre el BOPV, en castellano. Si no consta en el boletín, lo dirá.</label>
         <div class="row">
+          <select id="lang" name="lang" aria-label="Idioma / Hizkuntza"><option value="es">ES</option><option value="eu">EU</option></select>
           <input id="q" name="q" type="text" maxlength="300" autocomplete="off" enterkeyhint="send" placeholder="¿Cuándo termina el plazo de las ayudas a la contratación?" required>
           <button type="submit" class="key" id="ask-btn" data-slot="askBtn">Sellar consulta</button>
         </div>

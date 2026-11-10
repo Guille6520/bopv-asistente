@@ -168,6 +168,11 @@ renderQuota();
 $('#privacy').textContent = apiConfigured()
   ? 'Privacidad: tu pregunta se envía al servidor del asistente y de allí a un modelo de lenguaje externo. No escribas datos personales.'
   : 'Modo demo: la pregunta no sale de tu navegador.';
+const LANG_TEXT = {
+  es: { label: 'Una pregunta sobre el BOPV, en castellano. Si no consta en el boletín, lo dirá.', placeholder: '¿Cuándo termina el plazo de las ayudas a la contratación?' },
+  eu: { label: 'EHAAri buruzko galdera bat, euskaraz. Egunkarian ez badago, esango du.', placeholder: 'Noiz amaitzen da kontratazio-laguntzen eskaera-epea?' },
+};
+$('#lang').addEventListener('change', (e) => { const t = LANG_TEXT[e.target.value] || LANG_TEXT.es; $('#q-label').textContent = t.label; $('#q').placeholder = t.placeholder; });
 $('#ask-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const q = $('#q').value.trim();
@@ -175,7 +180,7 @@ $('#ask-form').addEventListener('submit', async (e) => {
   $('#ask-btn').disabled = true;
   answerEl.innerHTML = '<p class="muted">Componiendo la respuesta…</p>';
   try {
-    const r = await ask(q);
+    const r = await ask(q, $('#lang').value);
     if (r.error) answerEl.innerHTML = `<p class="err">${esc(r.error)}</p>`;
     else {
       const cites = r.citations.map((c) => `<li class="ficha"><span class="pin" aria-hidden="true"></span><code>${esc(c.act_id)}</code>${c.quote ? `<q>${esc(c.quote)}</q>` : ''}</li>`).join('');

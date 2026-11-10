@@ -21,6 +21,7 @@ THINKING_MAX_TOKENS = 6000  # el razonamiento consume parte del tope: sin margen
 THINKING_TIMEOUT = 120  # segundos: razonar tarda bastante más que contestar directamente
 MAX_REPAIRS = 1  # una vez que las citas no son literales, se le devuelve el error al modelo para que las corrija
 DATA_GLOB = "data/raw/*.es.jsonl"
+DATA_GLOB_EU = "data/raw_eu/*.eu.jsonl"
 MAX_QUESTION_CHARS = 300  # coincide con el límite de la API
 MAX_ANSWER_CHARS = 900  # una respuesta con cita cabe de sobra: una más larga suele traer contenido ajeno
 
@@ -220,23 +221,23 @@ def check_support(router: LLMRouter, question: str, answer_text: str, citations:
     return supported, reason
 
 
-_default_index: HybridIndex | None = None
+_default_indexes: dict[str, HybridIndex] = {}  # un índice por idioma
 _default_router: LLMRouter | None = None
 
 
 _index_lock = threading.Lock()
 
 
-def default_index() -> HybridIndex:
-    global _default_index
+def default_index(lang: str = "es") -> HybridIndex:
     with _index_lock:  # la API atiende peticiones en paralelo: el índice se construye una sola vez
-        if _default_index is None:
-            paths = sorted(Path(".").glob(os.environ.get("BOPV_DATA_GLOB", DATA_GLOB)))
+        if lang not in _default_indexes:
+            glob = os.environ.get("BOPV_DATA_GLOB_EU", DATA_GLOB_EU) if lang == "eu" else os.environ.get("BOPV_DATA_GLOB", DATA_GLOB)
+            paths = sorted(Path(".").glob(glob))
             if not paths:
                 raise FileNotFoundError("No hay datos en data/raw; ejecuta primero bopv_assistant.ingest")
             # por defecto solo BM25 (decisión 28: la rama vectorial no aportaba nada medible); BOPV_EMBEDDINGS=on reactiva la búsqueda híbrida
-            _default_index = HybridIndex.build(paths, FastEmbedder() if os.environ.get("BOPV_EMBEDDINGS", "off") == "on" else None)
-        return _default_index
+            _default_indexes[lang] = HybridIndex.build(paths, FastEmbedder() if os.environ.get("BOPV_EMBEDDINGS", "off") == "on" else None)
+        return _default_indexes[lang]
 
 
 def answer(question: str, *, run_id: str | None = None, index: HybridIndex | None = None,
@@ -247,7 +248,7 @@ def answer(question: str, *, run_id: str | None = None, index: HybridIndex | Non
     question = clean_question(question)
     run_id = run_id or trace.new_run_id()
     started = time.monotonic()
-    index = index or default_index()
+    index = index or default_index(lang)
     if router is None:
         router = _default_router = _default_router or LLMRouter()
 
