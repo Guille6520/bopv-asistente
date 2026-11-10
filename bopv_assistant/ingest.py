@@ -10,7 +10,8 @@ from zoneinfo import ZoneInfo
 import httpx
 
 API = "https://api.euskadi.eus/bopv/administrative-acts"
-LANG = "es"  # solo castellano; en la API es lang=SPANISH
+LANG = "es"  # idioma por defecto: castellano
+API_LANGS = {"es": "SPANISH", "eu": "BASQUE"}  # código del proyecto -> valor de lang en la API (el vasco no está documentado oficialmente: es comportamiento observado)
 PAGE_SIZE = 50
 MADRID = ZoneInfo("Europe/Madrid")
 BLOCK_TAGS = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6"}
@@ -55,10 +56,10 @@ def local_date(iso_utc: str | None) -> str | None:
     return moment.astimezone(MADRID).date().isoformat()
 
 
-def to_record(act: dict) -> dict:
+def to_record(act: dict, lang: str = LANG) -> dict:
     return {
         "id": act["id"],
-        "lang": LANG,
+        "lang": lang,
         "title": act["name"].strip(),
         "publish_date": local_date(act.get("publishDate")),
         "disposal_date": local_date(act.get("disposalDate")),
@@ -88,12 +89,12 @@ def get_page(client: httpx.Client, url: str, params: dict, retries: int = 3) -> 
             time.sleep(2 * attempt)
 
 
-def fetch_month(client: httpx.Client, year: int, month: int) -> list[dict]:
+def fetch_month(client: httpx.Client, year: int, month: int, lang: str = LANG) -> list[dict]:
     records, page = [], 1
     while True:
-        params = {"itemsOfPage": PAGE_SIZE, "currentPage": page, "lang": "SPANISH"}
+        params = {"itemsOfPage": PAGE_SIZE, "currentPage": page, "lang": API_LANGS[lang]}
         data = get_page(client, f"{API}/{year}/{month}", params)
-        records += [to_record(act) for act in data["items"]]
+        records += [to_record(act, lang) for act in data["items"]]
         if page >= data["totalPages"]:
             return records
         page += 1
@@ -104,12 +105,13 @@ def main() -> None:
     parser.add_argument("--year", type=int, required=True)
     parser.add_argument("--month", type=int, required=True)
     parser.add_argument("--out", type=Path, default=Path("data/raw"))
+    parser.add_argument("--lang", choices=sorted(API_LANGS), default=LANG, help="es: castellano; eu: euskera (mismos id en las dos versiones)")
     args = parser.parse_args()
 
     args.out.mkdir(parents=True, exist_ok=True)
     with httpx.Client(timeout=60, follow_redirects=True) as client:
-        records = fetch_month(client, args.year, args.month)
-        path = args.out / f"{args.year}-{args.month:02d}.{LANG}.jsonl"
+        records = fetch_month(client, args.year, args.month, args.lang)
+        path = args.out / f"{args.year}-{args.month:02d}.{args.lang}.jsonl"
         with path.open("w", encoding="utf-8") as f:
             for record in records:
                 f.write(json.dumps(record, ensure_ascii=False) + "\n")
