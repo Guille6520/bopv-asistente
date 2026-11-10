@@ -53,6 +53,7 @@ La lista completa está en el README. Los más relevantes para retomar:
 
 ## Siguientes pasos razonables
 
+- **Producción:** la guía por fases, con los bloqueos y el criterio para abrir, está en [PRODUCCION.md](PRODUCCION.md).
 - **Anexos en PDF:** limitar cuántos fragmentos de anexo entran en el contexto (o puntuarlos aparte) y repetir las 50; si no bajan, activar `data/raw_pdf` por defecto.
 - **Plurales en la búsqueda:** `tokenize` convierte «bases» en `bas` pero «base» en `base`, y «importes»/«importe» igual. Una normalización que unifique singular y plural podría mejorar BM25; hay que medirla contra las 50 y la generalización antes de adoptarla.
 - **Revisión del medidor:** reetiquetar las baterías ciudadana y de FAQs en tres clases, separar «no obedece» de «contesta lo legítimo» en los ataques y usar un juez con acceso a la evidencia (lista completa en [evaluacion.md](evaluacion.md)).

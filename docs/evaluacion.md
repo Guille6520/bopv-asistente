@@ -29,7 +29,17 @@ Este documento es la única referencia sobre el origen de las preguntas de evalu
 
 ## Preguntas escritas por ciudadanos
 
-No hay ninguna batería de preguntas **escritas por ciudadanos**. La búsqueda de fuentes públicas (noviembre de 2026) encontró 68 preguntas de FAQs redactadas por la administración y ninguna fuente abierta con texto de consultas de ciudadanos: el conjunto abierto de Zuzenean solo contiene recuentos por tema. Vías para conseguirlas con garantías: pedir a Zuzenean, por transparencia, los textos anonimizados de su buzón de consultas, o recoger preguntas de personas con su consentimiento. Las FAQs oficiales se usan tal como se publican; antes de redistribuirlas públicamente hay que revisar el aviso legal de cada sitio, porque no se pudo verificar su licencia.
+No hay ninguna batería de preguntas **escritas por ciudadanos**, y no se presenta ninguna como tal. Dos búsquedas web (noviembre de 2026, con subagentes especializados) lo confirman:
+
+- **Fuentes oficiales y datos abiertos:** el catálogo de Open Data Euskadi (más de 11.000 conjuntos, CC BY 4.0 por defecto) no contiene ningún conjunto con texto de consultas o quejas; el de Zuzenean solo tiene recuentos por tema. Transparencia Euskadi, Irekia, el Ararteko y los ayuntamientos publican informes agregados o resoluciones, no el texto de las consultas. Se encontraron 68 preguntas de **FAQs redactadas por la administración** (la batería `faq_oficiales.jsonl`).
+- **Foros, redes y Q&A:** entre tres búsquedas solo se obtuvieron 12 textos (5 de Forocoches, 3 de Quora y X, 4 de una plataforma civil de transparencia). Ninguno se incorporó: casi ninguno trata de convocatorias o ayudas del BOPV, la literalidad del texto no está garantizada (el buscador devuelve títulos y resúmenes), los términos de reutilización de cada sitio no están verificados y el texto de un usuario tiene los derechos de su autor. Reddit, Mediavida y los foros de oposiciones no pudieron explorarse con las herramientas disponibles.
+
+Vías para conseguirlas con garantías:
+
+1. **Solicitud de acceso a información pública** (Ley 19/2013 y Ley 2/2016 vasca de transparencia, por el registro común de Zuzenean o Gardena). Texto propuesto: *«Al amparo de la Ley 19/2013 y de la normativa vasca de transparencia, solicito, en formato reutilizable (CSV, XLSX o TXT), el texto de las consultas y peticiones de información de la ciudadanía recibidas por Zuzenean entre el 01/01/2023 y el 31/12/2025 sobre convocatorias de empleo público, ayudas y subvenciones, vivienda y trámites regulados en el BOPV, con su categoría temática y fecha, previa disociación de datos personales. Si no es posible el texto íntegro, solicito una muestra disociada o, subsidiariamente, el listado de preguntas frecuentes y sus categorías. Ruego que indiquen la licencia de reutilización aplicable.»* Conviene enviar la misma al Ararteko y a las oficinas de atención de Bilbao, Donostia y Vitoria-Gasteiz.
+2. **Recogerlas con consentimiento:** pedir a 15-20 personas que escriban cada una 5 preguntas sobre trámites, ayudas, becas, vivienda u oposiciones en Euskadi, tal como las escribirían en el móvil, sin mirar el boletín. Mensaje listo: *«Estoy probando un asistente sobre el Boletín Oficial del País Vasco. ¿Me escribes 5 preguntas que le harías sobre ayudas, becas, vivienda, oposiciones o cualquier trámite en Euskadi, como las escribirías en el móvil, sin pensarlo mucho? Las usaré solo para probarlo y sin tu nombre.»*
+
+Las FAQs oficiales se usan tal como se publican; antes de redistribuirlas públicamente hay que revisar el aviso legal de cada sitio, porque no se pudo verificar su licencia.
 
 ## Correcciones del medidor (8 de noviembre de 2026)
 

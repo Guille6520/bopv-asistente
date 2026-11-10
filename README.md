@@ -4,9 +4,13 @@ Asistente de preguntas y respuestas sobre el **Boletín Oficial del País Vasco*
 
 ![La Ventanilla: cinco puestos con funcionarios, tubo neumático y sellos](web/docs/01-ventanilla-escritorio.png)
 
-**Ver:** [Cómo se mide](docs/evaluacion.md) · [Decisiones de diseño](docs/decisiones.md) · [Diseño del RAG](docs/rag-design.md) · [La web (en local)](web/README.md) · [Estado y pendientes](docs/ESTADO.md)
+**Ver:** [Cómo se mide](docs/evaluacion.md) · [Decisiones de diseño](docs/decisiones.md) · [Diseño del RAG](docs/rag-design.md) · [La web (en local)](web/README.md) · [Estado y pendientes](docs/ESTADO.md) · [Hacia producción](docs/PRODUCCION.md)
 
-> Repositorio privado: el código, las evaluaciones y el vídeo se enseñan bajo petición. La web se ejecuta en local con `cd web && npm install && npm run dev`.
+[![Vídeo de 69 segundos: qué hace, cómo funciona y qué mide](docs/video/portada.png)](docs/video/bopv-asistente.mp4)
+
+**Vídeo de 69 segundos** (pulsa la imagen): una pregunta real, cómo funciona, la web y las cifras medidas, incluidos los fallos.
+
+> Repositorio privado: el código y las evaluaciones se enseñan bajo petición. La web se ejecuta en local con `cd web && npm install && npm run dev`.
 
 ## En 30 segundos
 
