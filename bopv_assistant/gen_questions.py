@@ -263,16 +263,19 @@ def add_typos(question: str, rng: random.Random, strength: int = 2) -> str:
     return " ".join(words)
 
 
+def battery_rows(eval_dir: Path = EVAL_DIR) -> list[dict]:
+    """Preguntas de las baterías existentes (no los resultados ni la propia ampliación), para no repetirlas ni reutilizar sus disposiciones."""
+    rows = []
+    for path in sorted(eval_dir.glob("*.jsonl")):
+        if "results" in path.name or path.name.startswith("ampliacion"):
+            continue
+        rows += [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [row for row in rows if "question" in row]
+
+
 def used_act_ids(eval_dir: Path = EVAL_DIR) -> set[str]:
     """Disposiciones que ya usan las baterías existentes: las preguntas nuevas parten de otras."""
-    used = set()
-    for path in eval_dir.glob("*.jsonl"):
-        if ".results" in path.name or path.name.startswith("ampliacion"):
-            continue
-        for line in path.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                used.update(json.loads(line).get("act_ids", []))
-    return used
+    return {act_id for row in battery_rows(eval_dir) for act_id in row.get("act_ids", [])}
 
 
 def dedupe(items: list[dict], known: set[str]) -> list[dict]:
@@ -318,10 +321,7 @@ def main(argv: list[str] | None = None) -> int:
     gen.rng.shuffle(candidates)
     print(f"{len(candidates)} disposiciones disponibles (no usadas por otras baterías)", flush=True)
 
-    known = set()
-    for path in EVAL_DIR.glob("*.jsonl"):
-        if ".results" not in path.name and not path.name.startswith("ampliacion"):
-            known.update(normalize(json.loads(line)["question"]) for line in path.read_text(encoding="utf-8").splitlines() if line.strip())
+    known = {normalize(row["question"]) for row in battery_rows()}
 
     answer_acts = candidates[: args.answerable * 2]  # cada disposición da como mucho 2 y los filtros descartan más de la mitad
     premise_acts = candidates[args.answerable * 2: args.answerable * 2 + args.false_premise * 8]
