@@ -1,0 +1,78 @@
+# Versión en euskera: investigación y plan
+
+Investigación del 10 de noviembre de 2026 (tres búsquedas independientes: modelos que responden, embeddings y búsqueda léxica, datos y recursos). Marca de fiabilidad: **[V]** comprobado en la fuente o en la propia API; **[S]** leído en un resumen o fuente secundaria; **[I]** inferencia. Muchas cifras y modelos de 2026 salen de agregadores y no de páginas oficiales: están marcados y no deben darse por buenos sin comprobarlos.
+
+## Conclusión
+
+Merece la pena y es viable, pero **nada de lo que sabemos permite predecir la calidad real**: no existe ninguna cifra pública de recuperación en euskera para los modelos de embeddings candidatos, ni ningún benchmark de euskera administrativo-jurídico o de fidelidad de citas literales. Hay que medir, y el plan está ordenado para gastar lo mínimo: primero la recuperación, que no cuesta nada, y solo después el modelo que responde, que puede costar dinero.
+
+## Lo que ya sabemos
+
+**Datos [V].** La API del BOPV devuelve la versión vasca con `lang=BASQUE`, sin clave. Los `id` son idénticos a los de la castellana (335 disposiciones en octubre de 2026, 0 diferencias; 166 de 166 en septiembre) y la longitud del texto es parecida (mediana 0,92 veces la castellana). Los metadatos vienen traducidos («AGINDUA» por «ORDEN», «Indarrean» por «Vigente»). El parámetro no está documentado oficialmente: es comportamiento observado. `ingest.py` fija hoy `LANG="es"`, así que ampliarlo es casi trivial. Hay un archivo `data/raw/2026-09.eu.jsonl` de una prueba anterior.
+
+**Marco jurídico [V].** Según el Decreto 217/2008 (art. 5), el BOPV se publica a la vez en las dos lenguas oficiales y ambas versiones son oficiales y auténticas; no he localizado una norma que fije una versión preferente si discrepan (cuestión para consulta jurídica). Consecuencia [I]: una cita literal en euskera es válida por sí sola, pero conviene enlazar ambas versiones y avisar cuando difieran.
+
+**Lo que falla hoy con el euskera [V].**
+- El **BM25 actual** trata como palabras distintas `epea`, `epeak` y `epearen` (el plazo, los plazos, del plazo), o `dirulaguntza`, `dirulaguntzak` y `dirulaguntzen`: una consulta con una forma no encuentra el texto escrito con otra.
+- El **modelo de embeddings actual** (`paraphrase-multilingual-MiniLM-L12-v2`) **no declara el euskera** entre sus idiomas [V: etiquetas de Hugging Face y lista de sbert.net] y trunca a 128 tokens.
+
+## Recuperación: candidatos
+
+| Opción | Estado | Comentario |
+|---|---|---|
+| **multilingual-e5-large** | Soportado de serie por `fastembed` [V]; MIT; 2,2 GB; etiqueta `eu` | Primer candidato denso. Exige prefijos `query: ` y `passage: `. Sin cifras en euskera |
+| multilingual-e5-base / small | Fuera de la lista de `fastembed`; vía modelo personalizado si existen los ONNX (no confirmado) | Alternativa más pequeña si el tamaño importa |
+| BGE-M3 | No aparece en `fastembed`; modelo personalizado de más de 2 GB; no declara euskera | Segunda ronda |
+| jina-embeddings-v3 | Soportado; etiqueta `eu` | **Licencia no comercial (CC-BY-NC)**: bloqueo si el uso es comercial |
+| LaBSE | Etiqueta `eu`; pensado para alinear traducciones, no para consultas a documentos [I] | Poco probable |
+| Embeddings propios de HiTZ | **No existen** (revisadas 178 entradas); sí hay un reranker afinado en euskera, que exige torch y no declara licencia | Experimento posterior |
+| **Snowball euskera** (léxico) | `snowballstemmer` 3.1.1, BSD, Python puro [V] | Primer candidato léxico. Sin medición publicada en recuperación en euskera |
+| n-gramas de caracteres 4-5 (léxico) | Sin dependencias | Segundo candidato; la ventaja en lenguas aglutinantes es hipótesis, no resultado |
+
+Evidencia directa sobre euskera [S]: la expansión morfológica de consultas aumentó el recall en búsqueda web en euskera (Leturia y otros, 2008). Es la dirección correcta, pero no compara BM25 con stemmer, lema o n-gramas.
+
+## Modelo que responde: candidatos
+
+| Candidato | Euskera según evidencia | Coste y condiciones |
+|---|---|---|
+| **Latxa-Llama-3.1-70B-Instruct v2** (HiTZ) | La mejor evidencia pública: en el arena de HiTZ (unos 1.680 hablantes), la 70B empata en calidad lingüística con GPT-4o y Claude 3.5 Sonnet y queda por debajo en contenido [S; autoinformado; modelos de 2024] | **Sin API gratuita**: hospedaje de pago o GPU propia. Licencia Llama 3.1 (uso comercial permitido) |
+| Latxa-Llama-3.1-8B-Instruct y Llama-eus-8B (Orai NLP, no HiTZ) | Mejoran a sus bases en euskera | Caben en una GPU modesta; calidad para citas literales sin medir |
+| **Gemma 4 31B** | «140 idiomas» en el entrenamiento; euskera sin medir | Gratuito para pruebas (NVIDIA y API de Google); NVIDIA excluye la producción |
+| **Gemini Flash-Lite** | Sin benchmark público de euskera | Capa gratuita **que permite usar tus peticiones para entrenar** [V]; de pago, barato |
+| Modelos de pago generalistas (OpenAI, Anthropic, Mistral) | Solo GPT-4o y Claude 3.5 Sonnet figuran en el arena de HiTZ (2024) | De pago; Mistral gratuito también permite entrenar con tus peticiones [S] |
+
+Condiciones: la capa de prueba de NVIDIA excluye la producción; las capas gratuitas de Google y Mistral pueden usar las peticiones para entrenar, así que con preguntas reales de usuarios hace falta plan de pago o un modelo propio.
+
+## Evaluación
+
+- **`HiTZ/RAG_eu`** [V]: benchmark público de HiTZ, licencia CC-BY-SA 4.0, solo en euskera, con un subconjunto de **textos legales (`bopv`)** y tareas de recuperación (IR), de «¿es contestable desde el contexto?» (QAP) y de documentos. No documenta cómo se obtuvieron los textos ni las preguntas, y no tiene artículo asociado. Es el banco de pruebas natural para la recuperación.
+- **No sirven** para medir fidelidad a un documento: EusExams, EusReading, EusTrivia y EusProficiency (tests de opción múltiple, algunos sin licencia declarada). Valen, como mucho, para elegir el modelo base.
+- No se encontró ningún proyecto previo de RAG en euskera sobre documentos administrativos con resultados publicados [S, búsqueda acotada].
+
+## Plan por fases
+
+**Fase 0: recuperación en euskera (sin cuota de modelos, 1-2 días, estimación mía).**
+1. Parametrizar `ingest.py` (`--lang`) y descargar el BOPV vasco de agosto a octubre, emparejado por `id` con el castellano.
+2. Evaluar la recuperación: `HiTZ/RAG_eu` (IR, `bopv`; comprobar antes cuántas consultas hay y qué es `text_id`) más 50-100 preguntas propias en euskera, con la disposición correcta marcada. Se puede partir de las 195 de generalización traduciendo la pregunta y comprobando su evidencia en el texto vasco, y de las generadas con el generador del proyecto adaptando su prompt al euskera.
+3. Medir recall@k (1, 5, 10, 20) a nivel de disposición y MRR@10 para: BM25 actual, BM25 con Snowball, BM25 con n-gramas, MiniLM actual, e5-large y las fusiones RRF. Control: las mismas preguntas en castellano contra el índice castellano, que da el techo.
+4. Anotar tamaño, latencia y memoria de cada configuración.
+
+*Puerta A:* seguir solo si la mejor configuración queda a pocos puntos de recall@10 del castellano. Criterio fijado antes de ver resultados.
+
+**Fase 1: el modelo que responde (puede costar dinero, 2-3 días).** Mismas baterías en euskera, con línea base de «abstenerse siempre», verificación literal de la cita sobre el texto vasco (cuidado con la normalización de `ñ`, comillas «» y entidades HTML) y una comprobación de que la respuesta está en euskera. Probar primero Gemma 4 (gratis) y Gemini Flash-Lite (solo con datos no sensibles); Latxa 70B en un hospedaje de pago si los anteriores no bastan. Medir por separado la abstención correcta en euskera y en castellano.
+
+*Puerta B:* seguir solo si la exactitud con respuesta y la abstención correcta se acercan a las del castellano y el coste es asumible.
+
+**Fase 2: producto (1-2 días).** Selector de idioma en la web y en la API; citas con enlace a ambas versiones y aviso cuando difieran; actualizar los textos de la web (ya hay estructura de temas) y la documentación.
+
+## Riesgos
+
+- **Calidad no demostrada:** todo lo dicho sobre embeddings en euskera es inferencia a partir de etiquetas de idioma.
+- **Alucinación y mezcla de dialectos [I]:** la verificación literal de citas, que es independiente del idioma, es la mejor defensa; el riesgo mayor es que el modelo parafrasee.
+- **Coste:** la mejor opción documentada (Latxa 70B) no es gratuita.
+- **Datos de usuarios:** con capas gratuitas que entrenan con las peticiones, no usar preguntas reales sin consentimiento.
+- **Versión vasca sin documentar:** el parámetro `lang=BASQUE` no es un contrato publicado; las correcciones de errores pueden aparecer en una lengua y no en la otra.
+
+## Recomendación
+
+Empezar por la Fase 0: no necesita claves ni dinero, da cifras propias y decide si merece la pena seguir. Es además un buen resultado en sí mismo: una comparación medida de recuperación en euskera sobre el BOPV, que no he encontrado publicada.
