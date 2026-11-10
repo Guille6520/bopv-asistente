@@ -49,9 +49,37 @@ Condiciones: la capa de prueba de NVIDIA excluye la producción; las capas gratu
 - **No sirven** para medir fidelidad a un documento: EusExams, EusReading, EusTrivia y EusProficiency (tests de opción múltiple, algunos sin licencia declarada). Valen, como mucho, para elegir el modelo base.
 - No se encontró ningún proyecto previo de RAG en euskera sobre documentos administrativos con resultados publicados [S, búsqueda acotada].
 
+## Resultados de la Fase 0: recuperación (10 de noviembre de 2026)
+
+Medidos con `bopv_assistant/retrieval_eval.py`: 1.363 consultas en euskera de `HiTZ/RAG_eu` sobre 500 textos legales (2.582 fragmentos). Acierto = algún fragmento de la disposición correcta entre los k primeros. Informe completo: `data/eval/euskera_recuperacion.md`.
+
+| Configuración | 1.er puesto | 10 primeros | MRR@10 |
+|---|---|---|---|
+| BM25 con palabra completa | 88,2 % | 97,7 % | 0,918 |
+| BM25 con Snowball | 85,3 % | 97,0 % | 0,896 |
+| BM25 con n-gramas de 4 | 87,2 % | 98,1 % | 0,911 |
+| MiniLM actual, solo | 18,6 % | 39,3 % | 0,250 |
+| **Sistema actual (palabra + MiniLM)** | **49,0 %** | **89,5 %** | **0,599** |
+| e5-large, solo | 84,3 % | 96,3 % | 0,886 |
+| **Palabra + e5-large** | **89,4 %** | **97,9 %** | **0,925** |
+| Snowball + n-gramas + e5-large | 89,3 % | 98,1 % | 0,924 |
+
+**Control en castellano** (144 preguntas nuestras sobre nuestro corpus de 534 disposiciones, `data/eval/castellano_recuperacion.md`): BM25 con palabra completa 90,3 % en el primer puesto y **100 %** entre los 10 primeros; sistema actual (palabra + MiniLM) 81,9 % y **93,1 %**.
+
+Lo que se desprende:
+
+1. **El MiniLM actual no sirve para el euskera** (18,6 % solo) y, al fusionarlo con el BM25, **lo empeora mucho** (88,2 % a 49,0 % en el primer puesto). Con el sistema actual, el euskera funcionaría mal por la recuperación, antes de llegar al modelo.
+2. **En castellano también estorba, aunque menos**: el BM25 solo supera al sistema actual en nuestras preguntas (100 % frente a 93,1 % entre los 10 primeros). Es un hallazgo que va más allá del euskera y se está comprobando de punta a punta (ver `ESTADO.md`).
+3. **Snowball no ayuda** (el stemmer unifica `dirulaguntza`, `dirulaguntzak` y `dirulaguntzen`, pero no `epea`, `epeak` y `epearen`); los **n-gramas empatan** con la palabra completa.
+4. **e5-large es el único modelo denso que funciona en euskera** (84,3 % solo), pero sumado al BM25 mejora menos de un punto y es **muy lento en una CPU** (71 minutos para indexar y consultar 2.582 fragmentos, con otra tarea corriendo; el corpus completo tiene muchos más).
+
+**Cautela principal:** las consultas de este benchmark y las nuestras se generaron a partir de los textos, así que comparten vocabulario con ellos y favorecen al BM25. Con preguntas más coloquiales o parafraseadas los embeddings podrían aportar más. Sin preguntas reales en euskera no se puede saber.
+
+**Puerta A: superada para la recuperación.** Con BM25 (o palabra + e5-large) el euskera queda a menos de un punto y medio del castellano en recall@10 sobre este benchmark. Queda abierta la pregunta de la paráfrasis.
+
 ## Plan por fases
 
-**Fase 0: recuperación en euskera (sin cuota de modelos, 1-2 días, estimación mía).**
+**Fase 0: recuperación en euskera (hecha el 10 de noviembre; resultados arriba).**
 1. Parametrizar `ingest.py` (`--lang`) y descargar el BOPV vasco de agosto a octubre, emparejado por `id` con el castellano.
 2. Evaluar la recuperación: `HiTZ/RAG_eu` (IR, `bopv`; comprobar antes cuántas consultas hay y qué es `text_id`) más 50-100 preguntas propias en euskera, con la disposición correcta marcada. Se puede partir de las 195 de generalización traduciendo la pregunta y comprobando su evidencia en el texto vasco, y de las generadas con el generador del proyecto adaptando su prompt al euskera.
 3. Medir recall@k (1, 5, 10, 20) a nivel de disposición y MRR@10 para: BM25 actual, BM25 con Snowball, BM25 con n-gramas, MiniLM actual, e5-large y las fusiones RRF. Control: las mismas preguntas en castellano contra el índice castellano, que da el techo.
@@ -75,4 +103,4 @@ Condiciones: la capa de prueba de NVIDIA excluye la producción; las capas gratu
 
 ## Recomendación
 
-Empezar por la Fase 0: no necesita claves ni dinero, da cifras propias y decide si merece la pena seguir. Es además un buen resultado en sí mismo: una comparación medida de recuperación en euskera sobre el BOPV, que no he encontrado publicada.
+Siguiente paso, la Fase 1 con modelos gratuitos: preguntas en euskera con evidencia literal sobre el texto vasco (se puede adaptar el generador del proyecto pidiéndole que redacte en euskera y que copie la evidencia del texto vasco), medidas con Gemma 4 desde NVIDIA y, con datos no sensibles, con Gemini Flash-Lite, usando la recuperación solo con BM25. Si ninguno aguanta, se plantea entonces pagar un hospedaje para Latxa 70B. Y mientras tanto, comprobar de punta a punta si quitar el MiniLM mejora también el castellano.
