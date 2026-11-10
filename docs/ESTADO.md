@@ -6,13 +6,14 @@ Qué hay montado, cómo probarlo en 10 minutos, qué depende del propietario y q
 
 | Pieza | Estado | Dónde |
 |---|---|---|
-| Ingesta del BOPV (castellano) | Hecha | `bopv_assistant/ingest.py` |
+| Ingesta del BOPV (castellano y euskera, `--lang eu`) | Hecha | `bopv_assistant/ingest.py` |
 | Router de LLM (varias claves y modelos de NVIDIA, sin razonamiento) | Hecho y probado con claves reales | `bopv_assistant/llm_router.py`, `.env` |
-| Núcleo RAG: chunking, recuperación híbrida, respuesta con citas, revisor, reescritor | Hecho | `answer.py`, `retrieval.py`, `chunking.py` |
+| Núcleo RAG: chunking, recuperación BM25 (híbrida opcional), respuesta con citas, revisor, reescritor | Hecho | `answer.py`, `retrieval.py`, `chunking.py` |
 | Evaluación con siete baterías y línea base de «abstenerse siempre» | Hecha; revisor ampliado contra preguntas generales | `data/eval/`, [evaluacion.md](evaluacion.md) |
 | API en vivo con límite diario y caché | Hecha y probada en local | `bopv_assistant/api.py` |
 | Anexos en PDF | Implementado y opcional (ver `rag-design.md`) | `bopv_assistant/pdfs.py` |
-| Web «La Ventanilla» | Hecha; 12 pruebas de contrato | `web/` |
+| Versión en euskera (respuesta, API `lang`, selector ES/EU en la web, medidor tolerante a declinaciones) | Hecha con modelos gratuitos: 85/112 en su batería; falta probar un modelo de pago y reducir abstenciones | [euskera.md](euskera.md) |
+| Web «La Ventanilla» | Hecha; 10 pruebas de contrato | `web/` |
 | Workflows de GitHub: pruebas en cada subida; despliegue de la web y ejecución con modelos reales, solo manuales | Pruebas verdes en GitHub; Pages no publica mientras el repositorio sea privado | `.github/workflows/` |
 | Dockerfile de la API | Escrito, **no probado** | `Dockerfile` |
 
@@ -21,7 +22,7 @@ Qué hay montado, cómo probarlo en 10 minutos, qué depende del propietario y q
 Desde la raíz del repositorio (PowerShell):
 
 ```powershell
-.venv\Scripts\python -m pytest -q                                  # 84 pruebas, sin red ni claves
+.venv\Scripts\python -m pytest -q                                  # 101 pruebas, sin red ni claves
 .venv\Scripts\python -m bopv_assistant.smoke                       # cada modelo y cada clave por separado
 .venv\Scripts\python -m bopv_assistant.ask "¿Qué plazo hay para presentar solicitudes en la convocatoria de ayudas STEAM Euskadi?"
 cd web; npm install; npm run dev                                   # http://localhost:5173
@@ -53,7 +54,7 @@ La lista completa está en el README. Los más relevantes para retomar:
 
 ## Siguientes pasos razonables
 
-- **Recuperación solo BM25 por defecto** (decisión 28). `BOPV_EMBEDDINGS=on` reactiva la rama vectorial. Pendiente: repetir las baterías largas con el nuevo valor por defecto y actualizar las copias de estudio.
+- **Recuperación solo BM25 por defecto** (decisión 28). `BOPV_EMBEDDINGS=on` reactiva la rama vectorial. Pendiente: repetir las baterías largas de castellano con el nuevo valor por defecto.
 - **Producción:** la guía por fases, con los bloqueos y el criterio para abrir, está en [PRODUCCION.md](PRODUCCION.md).
 - **Anexos en PDF:** limitar cuántos fragmentos de anexo entran en el contexto (o puntuarlos aparte) y repetir las 50; si no bajan, activar `data/raw_pdf` por defecto.
 - **Plurales en la búsqueda:** `tokenize` convierte «bases» en `bas` pero «base» en `base`, y «importes»/«importe» igual. Una normalización que unifique singular y plural podría mejorar BM25; hay que medirla contra las 50 y la generalización antes de adoptarla.

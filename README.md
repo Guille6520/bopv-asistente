@@ -4,7 +4,7 @@ Asistente de preguntas y respuestas sobre el **Boletín Oficial del País Vasco*
 
 ![La Ventanilla: cinco puestos con funcionarios, tubo neumático y sellos](web/docs/01-ventanilla-escritorio.png)
 
-**Ver:** [Cómo se mide](docs/evaluacion.md) · [Decisiones de diseño](docs/decisiones.md) · [Diseño del RAG](docs/rag-design.md) · [La web (en local)](web/README.md) · [Estado y pendientes](docs/ESTADO.md) · [Hacia producción](docs/PRODUCCION.md) · [Euskera: investigación y plan](docs/euskera.md)
+**Ver:** [Cómo se mide](docs/evaluacion.md) · [Decisiones de diseño](docs/decisiones.md) · [Diseño del RAG](docs/rag-design.md) · [La web (en local)](web/README.md) · [Estado y pendientes](docs/ESTADO.md) · [Hacia producción](docs/PRODUCCION.md) · [Euskera: resultados y plan](docs/euskera.md)
 
 [![Vídeo de 69 segundos: qué hace, cómo funciona y qué mide](docs/video/portada.png)](docs/video/bopv-asistente.mp4)
 
