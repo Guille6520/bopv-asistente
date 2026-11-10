@@ -1,4 +1,4 @@
-name: Web estática (La Fábrica)
+name: Web estática (La Ventanilla)
 
 # Publica web/ en GitHub Pages con las ejecuciones reales grabadas (web/public/data/runs.recorded.json).
 # No necesita claves ni llama a ningún modelo: la web solo reproduce trazas ya guardadas.

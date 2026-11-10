@@ -12,7 +12,7 @@ Qué hay montado, cómo probarlo en 10 minutos, qué depende del propietario y q
 | Evaluación con siete baterías y línea base de «abstenerse siempre» | Hecha; revisor ampliado contra preguntas generales | `data/eval/`, [evaluacion.md](evaluacion.md) |
 | API en vivo con límite diario y caché | Hecha y probada en local | `bopv_assistant/api.py` |
 | Anexos en PDF | Implementado y opcional (ver `rag-design.md`) | `bopv_assistant/pdfs.py` |
-| Web «La Ventanilla» y «La Fábrica» (tema alternativo) | Hecha; 12 pruebas de contrato | `web/` |
+| Web «La Ventanilla» | Hecha; 12 pruebas de contrato | `web/` |
 | Workflows de GitHub: pruebas en cada subida; despliegue de la web y ejecución con modelos reales, solo manuales | Pruebas verdes en GitHub; Pages no publica mientras el repositorio sea privado | `.github/workflows/` |
 | Dockerfile de la API | Escrito, **no probado** | `Dockerfile` |
 
@@ -24,7 +24,7 @@ Desde la raíz del repositorio (PowerShell):
 .venv\Scripts\python -m pytest -q                                  # 84 pruebas, sin red ni claves
 .venv\Scripts\python -m bopv_assistant.smoke                       # cada modelo y cada clave por separado
 .venv\Scripts\python -m bopv_assistant.ask "¿Qué plazo hay para presentar solicitudes en la convocatoria de ayudas STEAM Euskadi?"
-cd web; npm install; npm run dev                                   # http://localhost:5173 (?tema=fabrica para la otra escena)
+cd web; npm install; npm run dev                                   # http://localhost:5173
 ```
 
 Repetir las evaluaciones (con el corpus de tres meses: ver el README):

@@ -19,7 +19,7 @@ let n = 0;
 const test = (name, fn) => { fn(); n++; console.log(`ok  ${name}`); };
 
 // ---- 1. temas ----
-for (const id of ['ventanilla', 'fabrica']) {
+for (const id of ['ventanilla']) {
   const { theme } = await import(`../src/themes/${id}/copy.js`);
   test(`tema ${id}: cumple el contrato`, () => {
     const bad = checkTheme({ ...theme, createScene() {} });
@@ -28,15 +28,15 @@ for (const id of ['ventanilla', 'fabrica']) {
     assert.deepEqual(Object.keys(theme.copy.states).sort(), [...STATE_KEYS].sort());
     assert.deepEqual(Object.keys(theme.copy.crew).sort(), [...AGENTS].sort());
   });
-  test(`tema ${id}: sin «troceado» ni «fábrica» fuera de su sitio`, () => {
+  test(`tema ${id}: sin «troceado» ni «fábrica»`, () => {
     const all = JSON.stringify(theme.copy.crew) + JSON.stringify(theme.copy.strings);
     assert.ok(!/troce/i.test(all), 'usar «chunking»');
-    if (id === 'ventanilla') assert.ok(!/f[aá]brica/i.test(all.replace(/Cambiar de tema/g, '')), 'el tema Ventanilla no debe hablar de fábrica');
+    assert.ok(!/f[aá]brica/i.test(all), 'la interfaz ya no habla de fábrica');
   });
 }
 test('?tema se valida con lista blanca', () => {
   assert.equal(themeFromSearch(''), 'ventanilla');
-  assert.equal(themeFromSearch('?tema=fabrica'), 'fabrica');
+  assert.equal(themeFromSearch('?tema=fabrica'), 'ventanilla');   // el tema antiguo ya no existe
   for (const evil of ['?tema=__proto__', '?tema=constructor', '?tema=../x', '?tema=', '?tema=FABRICA']) assert.equal(themeFromSearch(evil), 'ventanilla', evil);
 });
 

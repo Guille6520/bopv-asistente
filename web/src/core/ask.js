@@ -5,7 +5,7 @@ const API = import.meta.env.VITE_API_URL || '';
 // VITE_API_URL puede ser la raíz de la API (https://mi-api.example) o el endpoint completo (…/ask).
 const ENDPOINT = API.replace(/\/+$/, '').replace(/\/ask$/, '') + '/ask';
 export const DAILY_LIMIT = Number(import.meta.env.VITE_DAILY_LIMIT || 5);
-const KEY = 'fabrica.ask';
+const KEY = 'bopv.ask';
 // día local del visitante (no UTC): el contador se reinicia a medianoche de su reloj
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 

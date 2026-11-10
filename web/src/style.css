@@ -1,4 +1,4 @@
-/* La Fábrica — imprenta-ferrería a dos tintas.
+/* Estilos base de la web (La Ventanilla los sobrescribe en ventanilla.css).
    Paleta: papel crema + rojo óxido + verde botella + negro de imprenta. Cambia aquí los tokens. */
 :root {
   --paper: #efe6d2;
@@ -52,8 +52,6 @@ h1 {
 
 .mode { display: flex; gap: 10px; }
 .masthead-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
-.theme-switch { display: grid; gap: 0; text-decoration: none; }
-.theme-switch small { font-weight: 400; font-size: 0.78rem; }
 .mode button, .key {
   font: 700 0.95rem/1.2 var(--f-mono); color: var(--ink); background: var(--card); border: 2px solid var(--ink); border-radius: 2px;
   box-shadow: 3px 3px 0 var(--ink); padding: 8px 14px; min-height: 44px; cursor: pointer; text-align: left;
@@ -196,6 +194,6 @@ td { overflow-wrap: break-word; }
 td small { overflow-wrap: anywhere; }
 td.cost { white-space: nowrap; }
 @media (forced-colors: active) { .hole.used { forced-color-adjust: none; background: CanvasText; color: Canvas; } }
-@media (max-width: 560px) { .masthead-tools { width: 100%; align-items: stretch; } .theme-switch { width: 100%; } .eng { max-height: none; } }
+@media (max-width: 560px) { .masthead-tools { width: 100%; align-items: stretch; } .eng { max-height: none; } }
 
 #lang { font: inherit; padding: 0 .5rem; margin-right: .4rem; }
