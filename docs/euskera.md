@@ -91,6 +91,17 @@ Batería `data/eval/euskera.jsonl`: 112 preguntas escritas en euskera con el gen
 
 Lectura: los modelos gratuitos **leen y citan euskera con fiabilidad** (93 % de citas correctas cuando responden; nunca contestan lo que no consta), pero se abstienen más que en castellano (16 % frente a 8 %) y aciertan menos con respuesta (61 % frente a 77 % en la ampliación en castellano). Parte del hueco es del medidor: `must_contain` compara cadenas literales y el euskera declina las palabras («17koa», «María Jesús Carmen San José López» partido o con otro caso), y los fallos de ese tipo no se han revisado uno a uno. Una prueba con modelos de pago o un revisor de fallos permitiría separar error real y error de medición.
 
+**Revisión de los 31 fallos** (uno a uno, leyendo respuesta, referencia y datos exigidos):
+
+| Causa | Casos | Preguntas |
+|---|---|---|
+| El medidor rechaza una respuesta correcta: el euskera declina la palabra («532 plazak» frente a «532 plaza», «urriaren 6tik» frente a «6an», «zuzendaria» frente a «zuzendari»), usa un sinónimo equivalente («795 metroko» frente a «795 m»), o el generador exigió datos que la pregunta no pedía | 9 | e003, e013, e015, e034, e038, e041, e068, e102, e105 |
+| Respuesta correcta, pero la cita que el medidor espera no coincide | 2 | e032, e072 |
+| Abstención indebida (el dato está en el corpus y no lo encuentra) | 13 | e002, e016, e019, e020, e025, e043, e046, e062, e083, e087, e099, e101, e112 |
+| Respuesta incorrecta o incompleta | 7 | e011, e017, e031, e074, e077, e078, e088 |
+
+Con las nueve primeras contadas como aciertos, la exactitud pasa a **90/112 (80 %)** y con respuesta a **58/80 (72 %)**, frente al 77 % en castellano. El hueco real son las abstenciones (13): la mayoría son preguntas muy escuetas («zein da idazkariaren izena eta potsua») sin nombre de convocatoria, que en castellano también cuestan; no hay ninguna respuesta inventada con citas falsas. Los resultados guardados no se han modificado: la cifra oficial de la batería sigue siendo 81/112 y esta es la lectura corregida. El medidor no entiende declinaciones; compararlo con raíces de palabra (Snowball) sería la mejora natural.
+
 Decisión (puerta B): el modelo gratuito **es suficiente como punto de partida** para una versión en euskera con abstención segura. Sigue pendiente revisar los fallos y la interfaz con selector de idioma.
 
 ## Plan por fases
