@@ -14,4 +14,6 @@ data/eval/last_attacks*.log
 data/eval/last_gen.log
 data/eval/*.partial.*
 data/eval/last_*.log
-docs/video/
+docs/video/*
+!docs/video/bopv-asistente.mp4
+!docs/video/portada.png
