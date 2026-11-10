@@ -4,7 +4,7 @@ Asistente de preguntas y respuestas sobre el **Boletín Oficial del País Vasco*
 
 ![La Ventanilla: cinco puestos con funcionarios, tubo neumático y sellos](web/docs/01-ventanilla-escritorio.png)
 
-**Ver:** [Cómo se mide](docs/evaluacion.md) · [Decisiones de diseño](docs/decisiones.md) · [Diseño del RAG](docs/rag-design.md) · [La web (en local)](web/README.md) · [Estado y pendientes](docs/ESTADO.md) · [Hacia producción](docs/PRODUCCION.md)
+**Ver:** [Cómo se mide](docs/evaluacion.md) · [Decisiones de diseño](docs/decisiones.md) · [Diseño del RAG](docs/rag-design.md) · [La web (en local)](web/README.md) · [Estado y pendientes](docs/ESTADO.md) · [Hacia producción](docs/PRODUCCION.md) · [Euskera: investigación y plan](docs/euskera.md)
 
 [![Vídeo de 69 segundos: qué hace, cómo funciona y qué mide](docs/video/portada.png)](docs/video/bopv-asistente.mp4)
 
@@ -110,7 +110,7 @@ Las principales, con la alternativa descartada y la evidencia, en [docs/decision
 
 ## Límites conocidos
 
-- Solo castellano y solo Euskadi; el euskera se descartó porque los modelos gratuitos lo manejan mal.
+- Solo castellano y solo Euskadi. El euskera se descartó porque los modelos gratuitos lo manejaban mal; hay una [investigación y un plan por fases](docs/euskera.md) para medirlo de nuevo.
 - Las preguntas de evaluación las redactó una IA o proceden de FAQs oficiales; no hay una batería de preguntas escritas por ciudadanos ([por qué y cómo conseguirla](docs/evaluacion.md)). Solo las 50 originales están revisadas una a una por una persona.
 - El revisor y quien responde son de la misma familia de modelos.
 - No se valida la vigencia de una norma, ni se leen por defecto los anexos que solo existen como PDF (el 31 % de las disposiciones remite a alguno).
@@ -121,6 +121,7 @@ Las principales, con la alternativa descartada y la evidencia, en [docs/decision
 ## Roadmap
 
 - [ ] Un segundo proveedor de modelos y un revisor de otra familia.
+- [ ] Versión en euskera, empezando por medir la recuperación ([plan](docs/euskera.md)).
 - [ ] Una batería de preguntas escritas por ciudadanos (transparencia o consentimiento).
 - [ ] Limitar los fragmentos de anexo en el contexto y activar los PDFs por defecto.
 - [ ] Comprobar la vigencia de las normas.
