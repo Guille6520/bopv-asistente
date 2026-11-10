@@ -5,7 +5,7 @@
 //   setState(agent, state, extra)                    arrive(ev, agent, info)      -> llega el expediente (puede completar info)
 //   finish(ev, agent, state, ctx)                    token(d, alpha, atStation)   -> posiciona el expediente
 //   docLabel(text)
-// y los ganchos de la interfaz (`cb`): onRestart, onStep, onResult, onEnd (los mismos que la escena de La Fábrica).
+// y los ganchos de la interfaz (`cb`): onRestart, onStep, onResult, onEnd.
 import { AGENTS, agentOf } from './data.js';
 import { docLabel, resultState } from './semantics.js';
 

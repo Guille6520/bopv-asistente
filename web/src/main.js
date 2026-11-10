@@ -11,7 +11,7 @@ import { AGENTS, agentOf, estimateCost, loadRuns, metrics, pickRun } from './cor
 import { describe, ms, nf, pc, statusOf, usd, validAgent } from './core/semantics.js';
 import { ask, apiConfigured, remaining, DAILY_LIMIT } from './core/ask.js';
 import { checkTheme } from './core/theme-contract.js';
-import { loadTheme, otherTheme, themeFromSearch } from './themes/index.js';
+import { loadTheme, themeFromSearch } from './themes/index.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -34,12 +34,6 @@ function applyTheme() {
   for (const el of document.querySelectorAll('[data-slot]')) { const v = copy.strings[el.dataset.slot]; if (v != null) el.textContent = v; }
   $('#canvas-wrap').setAttribute('aria-label', copy.strings.canvasAlt);
   $('#agent-detail .muted')?.replaceChildren(copy.pickHint);
-  const other = otherTheme(theme.id), u = new URL(location.href);
-  u.searchParams.set('tema', other);
-  const a = $('#theme-switch');
-  a.setAttribute('href', u.search);
-  $('#theme-switch-to').textContent = other === 'fabrica' ? 'La Fábrica' : 'La Ventanilla';
-  a.setAttribute('aria-label', `${copy.strings.switchLabel}: ver ${other === 'fabrica' ? 'La Fábrica' : 'La Ventanilla'}`);
 }
 applyTheme();
 
@@ -212,7 +206,7 @@ else if (scene) caption.textContent = copy.noRun;
 if (scene?.reduced) { $('#play').textContent = '▶ Reproducir'; caption.textContent = 'Animación en pausa por tu preferencia de movimiento reducido. Pulsa «Reproducir» o consulta el registro.'; }
 if (import.meta.env.DEV) window.__factory = scene;
 
-// Enlaces profundos (y capturas reproducibles): ?tema=fabrica&run=21&mode=eng&agent=evaluator&ff=9.5
+// Enlaces profundos (y capturas reproducibles): ?run=21&mode=eng&agent=evaluator&ff=9.5
 {
   const qs = new URLSearchParams(location.search);
   if (qs.get('mode') === 'eng') setMode('eng');

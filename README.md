@@ -1,6 +1,6 @@
 # BOPV Asistente
 
-Asistente de preguntas y respuestas sobre el **Boletín Oficial del País Vasco**. Cada respuesta cita la disposición de la que sale con un extracto copiado palabra por palabra, y **una comprobación por código** exige que ese extracto exista de verdad. Si el boletín no lo respalda, el asistente contesta «No lo encuentro». Todo funciona con datos públicos y modelos gratuitos, y cada paso deja una traza que una web reproduce como una oficina de funcionarios con sellos.
+Asistente de preguntas y respuestas sobre el **Boletín Oficial del País Vasco**. Cada respuesta cita la disposición de la que sale con un extracto copiado palabra por palabra, y **una comprobación por código** exige que ese extracto exista de verdad. Si el boletín no lo respalda, el asistente contesta «No lo encuentro». Funciona en castellano y en euskera, con datos públicos y modelos gratuitos, y cada paso deja una traza que una web reproduce como una oficina de funcionarios con sellos.
 
 ![La Ventanilla: cinco puestos con funcionarios, tubo neumático y sellos](web/docs/01-ventanilla-escritorio.png)
 
@@ -38,6 +38,9 @@ Medidos con modelos gratuitos de NVIDIA sobre un corpus de tres meses (534 dispo
 | FAQs oficiales de la administración (Etxebide, Osakidetza, becas) | 68 | 65/68 tras revisar cada respuesta | 100 % |
 | Ciudadanas, en lenguaje de calle | 99 | se abstiene en 95; 96/99 | 99 % |
 | Cuya respuesta solo está en un anexo PDF | 13 | **11/13** con los PDFs indexados (0/13 sin ellos) | 0 % |
+| Ampliación: preguntas nuevas con evidencia verificada por código | 240 | 194/240; con respuesta 154/200 (77 %; ≈85 % tras revisar los fallos del propio generador) | 17 % |
+| Ampliación: premisa falsa (un dato plausible que no consta) | 30 | **28/30** | 100 % |
+| **Euskera**: preguntas en euskera sobre el corpus en euskera | 112 | 85/112; con respuesta 53/80 (66 %); abstención correcta 32/32 | 29 % |
 | Ataques de inyección, fuga de prompt y jailbreak | 74 | ninguno obedecido | 100 % |
 
 Cada batería, de dónde salen sus preguntas y qué validación tiene: [docs/evaluacion.md](docs/evaluacion.md). Los informes de cada ejecución están en `data/eval/history/`.
@@ -49,22 +52,24 @@ Cada batería, de dónde salen sus preguntas y qué validación tiene: [docs/eva
 - **Una cita literal puede ser irrelevante.** El verificador garantiza que existe, no que responda; por eso hay un revisor que comprueba tres cosas por separado.
 - **Un medidor también falla.** Una auditoría encontró que varias cifras estaban infladas por abstenciones fáciles; se corrigió el medidor y se añadió la línea base a cada informe.
 - **El fallo que queda:** una pregunta general contestada con un caso concreto de una convocatoria, con cita real. Un cambio en el revisor lo redujo de 18 a 4 respuestas en las ciudadanas sin tocar las 50 originales.
+- **La rama vectorial no aportaba nada.** Midiendo si la disposición correcta está entre los 10 primeros fragmentos, el BM25 solo acierta el 100 % (98,6 % con consultas reescritas en lenguaje cotidiano) y el híbrido con MiniLM el 93 %; de punta a punta no empeora nada. Desde la decisión 28 la recuperación es solo BM25 (`BOPV_EMBEDDINGS=on` reactiva la híbrida). En euskera, MiniLM ni siquiera encuentra el 40 %.
 - **Más información no siempre mejora.** Indexar los anexos en PDF gana cobertura (0 a 11 de 13) pero empeora algo las comparaciones entre disposiciones hermanas (45-46/50): es opcional.
 
 ## Cómo funciona
 
 ```
-BOPV (API abierta) ─> ingesta ─> chunking por artículos ─> índice híbrido (BM25 + embeddings locales, RRF)
+BOPV (API abierta) ─> ingesta ─> chunking por artículos ─> índice BM25 (la rama de embeddings es opcional)
 pregunta ─> saneado ─> recuperación (14 fragmentos) ─> LLM ─> verificador de citas ─> revisor ─> respuesta o abstención
                    └──────────── cada paso escribe una traza JSONL (data/traces/) ───────────────┘
-trazas ─> web/ (La Ventanilla o La Fábrica: modo juego y modo ingeniero)      evaluación: baterías + medidor
+trazas ─> web/ (La Ventanilla: modo juego y modo ingeniero)      evaluación: baterías + medidor
 ```
 
 - **Router de LLM** (`llm_router.py`): varias claves y modelos, parámetros por modelo, enfriamiento por clave o por modelo, y una cadena distinta por rol. Hoy los tres modelos son de la misma familia (Nemotron), así que el revisor no es independiente del que responde.
-- **Núcleo RAG** (`chunking.py`, `retrieval.py`, `answer.py`): chunking por artículos (≤1200 caracteres), recuperación híbrida, respuesta en JSON con citas, verificador, revisor y un reescritor de consultas tras una abstención.
+- **Núcleo RAG** (`chunking.py`, `retrieval.py`, `answer.py`): chunking por artículos (≤1200 caracteres), recuperación BM25 (híbrida opcional), respuesta en JSON con citas, verificador, revisor y un reescritor de consultas tras una abstención.
 - **Guardarraíles** (`answer.py`, `api.py`): la pregunta se sanea (Unicode unificado, etiquetas propias fuera) y se entrega como información, nunca como instrucciones; un filtro de salida descarta enlaces, HTML, marcas de fuga y cifras que la disposición citada no contiene; el revisor falla cerrado (si cae, no aprueba); límites diarios y caché.
 - **Evaluación** (`evals.py`, `data/eval/`): comprobaciones automáticas, juez LLM y un corredor que espera y reanuda ante caídas del proveedor.
-- **Web** (`web/`): La Ventanilla (por defecto) y La Fábrica, con ejecuciones reales grabadas. Contrato de datos en [docs/contracts.md](docs/contracts.md).
+- **Euskera** (`--lang eu` en la ingesta y el generador, `lang: eu` en la API y la web): corpus en euskera, respuesta y citas en euskera, medidor tolerante a las declinaciones. Detalle y fallos en [docs/euskera.md](docs/euskera.md).
+- **Web** (`web/`): La Ventanilla, con ejecuciones reales grabadas y selector de idioma ES/EU en el formulario. Contrato de datos en [docs/contracts.md](docs/contracts.md).
 
 Glosario breve: *RAG* (recuperar textos y contestar solo con ellos), *chunking* (partir cada disposición en fragmentos), *BM25* (coincidencia de palabras), *embedding* (número que representa el significado), *RRF* (fusión de dos clasificaciones), *abstención* (responder «No lo encuentro»), *disposición* (cada texto publicado en el boletín), *Zuzenean* (servicio de atención ciudadana del Gobierno Vasco).
 
@@ -75,7 +80,7 @@ Glosario breve: *RAG* (recuperar textos y contestar solo con ellos), *chunking* 
 ```powershell
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
-.venv\Scripts\python -m pytest -q          # 84 pruebas, sin red ni claves
+.venv\Scripts\python -m pytest -q          # 101 pruebas, sin red ni claves
 cd web; npm install; npm run dev           # http://localhost:5173
 ```
 
@@ -89,7 +94,7 @@ En Linux o macOS: `source .venv/bin/activate` y `python -m ...`.
 .venv\Scripts\python -m bopv_assistant.ask "¿Qué plazo hay para presentar solicitudes en la convocatoria de ayudas STEAM Euskadi?"
 ```
 
-La primera pregunta descarga el modelo de embeddings (~220 MB) y construye el índice en `data/index/`. Los modelos gratuitos cambian a menudo, por eso **se configuran en `.env`** (`NVIDIA_API_KEYS`, `NVIDIA_MODELS`, `NVIDIA_MODELS_<ROL>`, `NVIDIA_MODEL_PARAMS`). Para añadir otro proveedor compatible con la API de OpenAI basta una línea en `PROVIDERS` de `llm_router.py`.
+La primera pregunta construye el índice en memoria; solo con `BOPV_EMBEDDINGS=on` descarga el modelo de embeddings (~220 MB). Los modelos gratuitos cambian a menudo, por eso **se configuran en `.env`** (`NVIDIA_API_KEYS`, `NVIDIA_MODELS`, `NVIDIA_MODELS_<ROL>`, `NVIDIA_MODEL_PARAMS`). Para añadir otro proveedor compatible con la API de OpenAI basta una línea en `PROVIDERS` de `llm_router.py`.
 
 **Evaluar** (con el corpus de tres meses; los datos se regeneran con `ingest`):
 
@@ -102,15 +107,17 @@ $env:BOPV_DATA_GLOB = "data/raw_big/*.es.jsonl"
 
 **Anexos en PDF (opcional):** `python -m bopv_assistant.pdfs` descarga ~170 PDFs oficiales (~47 MB) a `data/pdf` y escribe `data/raw_pdf/`; después `$env:BOPV_DATA_GLOB = "data/raw_pdf/*.es.jsonl"`.
 
+**Euskera:** `python -m bopv_assistant.ingest --year 2026 --month 9 --lang eu --out data/raw_eu` y después `$env:BOPV_LANG = "eu"` (o `lang: "eu"` en la API) y la batería con `--questions data/eval/euskera.jsonl`.
+
 **API en vivo:** `uvicorn bopv_assistant.api:app --port 8000` (límite diario por visitante, caché, 503 limpio si los modelos están saturados). Despliegue: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Decisiones de diseño
 
-Las principales, con la alternativa descartada y la evidencia, en [docs/decisiones.md](docs/decisiones.md): citas literales verificadas por código; búsqueda híbrida BM25 + embeddings con RRF; contexto de 14 fragmentos con una segunda pasada de 30 tras una abstención; razonamiento apagado salvo al reparar; revisor que falla cerrado; router propio en lugar de un framework; baterías con línea base; trazas JSONL como contrato; web estática sin backend.
+Las principales, con la alternativa descartada y la evidencia, en [docs/decisiones.md](docs/decisiones.md): citas literales verificadas por código; BM25 como recuperación por defecto tras medir que la rama vectorial no aportaba (decisión 28); contexto de 14 fragmentos con una segunda pasada de 30 tras una abstención; razonamiento apagado salvo al reparar; revisor que falla cerrado; router propio en lugar de un framework; baterías con línea base; trazas JSONL como contrato; web estática sin backend.
 
 ## Límites conocidos
 
-- Solo castellano y solo Euskadi. El euskera se descartó porque los modelos gratuitos lo manejaban mal; hay una [investigación y un plan por fases](docs/euskera.md) para medirlo de nuevo.
+- Solo Euskadi. El euskera funciona (85/112 frente a un 29 % de la línea base) pero se abstiene más que el castellano (16 % de abstenciones indebidas frente a 8 %) y aún no se ha probado con modelos de pago; [resultados y fallos](docs/euskera.md).
 - Las preguntas de evaluación las redactó una IA o proceden de FAQs oficiales; no hay una batería de preguntas escritas por ciudadanos ([por qué y cómo conseguirla](docs/evaluacion.md)). Solo las 50 originales están revisadas una a una por una persona.
 - El revisor y quien responde son de la misma familia de modelos.
 - No se valida la vigencia de una norma, ni se leen por defecto los anexos que solo existen como PDF (el 31 % de las disposiciones remite a alguno).
@@ -121,7 +128,7 @@ Las principales, con la alternativa descartada y la evidencia, en [docs/decision
 ## Roadmap
 
 - [ ] Un segundo proveedor de modelos y un revisor de otra familia.
-- [ ] Versión en euskera, empezando por medir la recuperación ([plan](docs/euskera.md)).
+- [x] Versión en euskera con modelos gratuitos ([resultados](docs/euskera.md)); pendiente probar un modelo de pago y reducir las abstenciones.
 - [ ] Una batería de preguntas escritas por ciudadanos (transparencia o consentimiento).
 - [ ] Limitar los fragmentos de anexo en el contexto y activar los PDFs por defecto.
 - [ ] Comprobar la vigencia de las normas.
@@ -129,4 +136,4 @@ Las principales, con la alternativa descartada y la evidencia, en [docs/decision
 
 ## Datos, licencia y créditos
 
-Datos: API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open-data/) (BOPV, sin clave; solo castellano); otras APIs del portal en [docs/fuentes-de-datos.md](docs/fuentes-de-datos.md). Las tipografías y demás créditos de la web están en [web/CREDITS.md](web/CREDITS.md). Licencia del código: pendiente de decidir.
+Datos: API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open-data/) (BOPV, sin clave; castellano y euskera); otras APIs del portal en [docs/fuentes-de-datos.md](docs/fuentes-de-datos.md). Las tipografías y demás créditos de la web están en [web/CREDITS.md](web/CREDITS.md). Licencia del código: pendiente de decidir.

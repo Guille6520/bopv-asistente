@@ -1,6 +1,6 @@
 /* La Ventanilla: papel de oficio azulado + dos tintas de tampón (azul y granate). Sobrescribe los tokens de style.css;
    los nombres --rust y --green se conservan por compatibilidad (aquí son el granate y el azul de tampón).
-   El tema «La Fábrica» es style.css tal cual (sin este bloque). */
+   Los tokens por defecto están en style.css. */
 :root[data-tema="ventanilla"] {
   --paper: #e3e8ec;
   --paper-2: #d3dbd8;
