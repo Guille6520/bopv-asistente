@@ -55,9 +55,9 @@ def test_dedupe_skips_known_and_repeated_questions():
 
 
 def test_used_act_ids_reads_every_battery_except_results_and_the_expansion(tmp_path):
-    (tmp_path / "a.jsonl").write_text(json.dumps({"act_ids": ["2026/09/1"]}) + "\n", encoding="utf-8")
-    (tmp_path / "a.results.jsonl").write_text(json.dumps({"act_ids": ["2026/09/9"]}) + "\n", encoding="utf-8")
-    (tmp_path / "ampliacion.jsonl").write_text(json.dumps({"act_ids": ["2026/09/8"]}) + "\n", encoding="utf-8")
+    (tmp_path / "a.jsonl").write_text(json.dumps({"question": "¿Plazo?", "act_ids": ["2026/09/1"]}) + "\n", encoding="utf-8")
+    (tmp_path / "a.results.jsonl").write_text(json.dumps({"question": "¿Otra?", "act_ids": ["2026/09/9"]}) + "\n", encoding="utf-8")
+    (tmp_path / "ampliacion.jsonl").write_text(json.dumps({"question": "¿Una más?", "act_ids": ["2026/09/8"]}) + "\n", encoding="utf-8")
     assert gen.used_act_ids(tmp_path) == {"2026/09/1"}
 
 
