@@ -1,0 +1,30 @@
+{
+ "BM25 palabra (castellano)": {
+  "recall@1": 0.565,
+  "recall@5": 0.715,
+  "recall@10": 0.76,
+  "recall@20": 0.8,
+  "mrr@10": 0.6289722222222222
+ },
+ "BM25 plana": {
+  "recall@1": 0.485,
+  "recall@5": 0.68,
+  "recall@10": 0.715,
+  "recall@20": 0.745,
+  "mrr@10": 0.5684583333333333
+ },
+ "denso MiniLM": {
+  "recall@1": 0.265,
+  "recall@5": 0.405,
+  "recall@10": 0.48,
+  "recall@20": 0.555,
+  "mrr@10": 0.3250714285714286
+ },
+ "SISTEMA ACTUAL: palabra + MiniLM": {
+  "recall@1": 0.46,
+  "recall@5": 0.715,
+  "recall@10": 0.755,
+  "recall@20": 0.845,
+  "mrr@10": 0.5637896825396824
+ }
+}
