@@ -8,7 +8,7 @@ Qué hay montado, cómo probarlo en 10 minutos, qué depende del propietario y q
 |---|---|---|
 | Ingesta del BOPV (castellano y euskera, `--lang eu`) | Hecha | `bopv_assistant/ingest.py` |
 | Router de LLM (varias claves y modelos de NVIDIA, sin razonamiento) | Hecho y probado con claves reales | `bopv_assistant/llm_router.py`, `.env` |
-| Núcleo RAG: chunking, recuperación BM25 (híbrida opcional), respuesta con citas, revisor, reescritor | Hecho | `answer.py`, `retrieval.py`, `chunking.py` |
+| Núcleo RAG: chunking, recuperación híbrida (BM25 + embeddings por API) con reranker, respuesta con citas, revisor, reescritor | Hecho | `answer.py`, `retrieval.py`, `chunking.py` |
 | Evaluación con siete baterías y línea base de «abstenerse siempre» | Hecha; revisor ampliado contra preguntas generales | `data/eval/`, [evaluacion.md](evaluacion.md) |
 | API en vivo con límite diario y caché | Hecha y probada en local | `bopv_assistant/api.py` |
 | Anexos en PDF | Implementado y opcional (ver `rag-design.md`) | `bopv_assistant/pdfs.py` |
@@ -54,7 +54,8 @@ La lista completa está en el README. Los más relevantes para retomar:
 
 ## Siguientes pasos razonables
 
-- **Recuperación solo BM25 por defecto** (decisión 28). `BOPV_EMBEDDINGS=on` reactiva la rama vectorial. Pendiente: repetir las baterías largas de castellano con el nuevo valor por defecto.
+- **Recuperación híbrida con reranker por defecto** (decisión 29): BM25 + `nemotron-3.5-embed-1b` + reranker, los dos por la API gratuita de NVIDIA; si falla, sigue solo con BM25. `BOPV_EMBEDDINGS=off` vuelve a la decisión 28. Batería coloquial: de 110/200 a 137/200.
+- **El cuello de botella ya no es la recuperación:** en 56 de los 63 fallos de la batería coloquial la disposición correcta estaba recuperada. Siguiente: probar un generador de más capacidad y revisar los datos exigidos de `coloquial.jsonl` (unos 21 rechazos son respuestas correctas).
 - **Producción:** la guía por fases, con los bloqueos y el criterio para abrir, está en [PRODUCCION.md](PRODUCCION.md).
 - **Anexos en PDF:** limitar cuántos fragmentos de anexo entran en el contexto (o puntuarlos aparte) y repetir las 50; si no bajan, activar `data/raw_pdf` por defecto.
 - **Plurales en la búsqueda:** `tokenize` convierte «bases» en `bas` pero «base» en `base`, y «importes»/«importe» igual. Una normalización que unifique singular y plural podría mejorar BM25; hay que medirla contra las 50 y la generalización antes de adoptarla.

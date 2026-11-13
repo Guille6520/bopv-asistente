@@ -113,3 +113,36 @@ Alternativa: dejarlo como estaba. Motivo: el fallo que quedaba, con cita real y 
 
 **Límite.** Las consultas se generaron a partir de los textos y comparten vocabulario con ellos; con preguntas muy alejadas del vocabulario oficial la rama vectorial podría aportar algo.
 
+## 29. Recuperación híbrida con embeddings modernos y reranker
+
+**Qué.** El índice por defecto vuelve a ser híbrido, con otras piezas: BM25 + embeddings `nvidia/nemotron-3.5-embed-1b` (por API) fusionados con RRF, y un reranker (`nvidia/llama-nemotron-rerank-vl-1b-v2`, por API) que reordena los 30 primeros candidatos. Un reranker es un modelo que lee la pregunta junto a cada fragmento candidato y puntúa lo bien que la responde; es más preciso que comparar vectores, pero demasiado lento para todo el corpus, así que solo ordena la lista corta que traen BM25 y los embeddings. `BOPV_EMBEDDINGS=off` deja solo BM25 (decisión 28), `BOPV_EMBEDDINGS=local` usa MiniLM y `BOPV_RERANK=off` quita el reranker.
+
+**Por qué.** La decisión 28 dejó anotado su límite: las consultas compartían vocabulario con los textos. Con 200 preguntas reescritas en lenguaje muy coloquial (`coloquial.jsonl`, 34 % de vocabulario compartido con la pregunta original) el BM25 solo baja al 76,0 % de recall@10. Medido pieza a pieza sobre esas 200 (`data/eval/coloquial_recuperacion_v2.md`):
+
+| Configuración | recall@1 | recall@10 | MRR@10 |
+|---|---|---|---|
+| BM25 (decisión 28) | 56,5 % | 76,0 % | 0,629 |
+| MiniLM solo (el denso anterior) | 26,5 % | 48,0 % | 0,325 |
+| BM25 + MiniLM (el híbrido anterior) | 46,0 % | 75,5 % | 0,564 |
+| BM25 + reranker | 75,0 % | 82,5 % | 0,778 |
+| nemotron-1b solo | 84,5 % | 93,5 % | 0,881 |
+| BM25 + nemotron-1b | 69,0 % | 90,5 % | 0,769 |
+| **BM25 + nemotron-1b + reranker** | **87,5 %** | **95,5 %** | **0,906** |
+| BM25 + nemotron-8b + reranker | 89,5 % | 97,0 % | 0,926 |
+
+La rama vectorial no fallaba por ser vectorial, sino por el modelo: con uno moderno pasa del 48 % al 93,5 %. De punta a punta, la misma batería sube de 110/200 (55 %) a **137/200 (68 %)** y las abstenciones indebidas bajan de 55 a 28; cuando responde, cita la disposición correcta el 96 % de las veces (antes 94 %).
+
+**Alternativas descartadas.**
+- *nemotron-8b:* 1,5 puntos más de recall@10 (3 preguntas de 200, dentro del ruido) con vectores del doble de tamaño.
+- *Embeddings sin BM25:* en castellano coloquial el denso solo iguala al híbrido con reranker, pero en euskera rinde peor que el BM25 (90,3 % frente a 98,7 % de recall@10); el BM25 además no depende de ninguna API.
+- *Reescribir siempre la consulta con el modelo:* no mejora (BM25 73,5 % frente a 76,0 % de recall@10; con el híbrido y el reranker, 94,5 % frente a 95,5 %) y añade una llamada al modelo por pregunta. Se queda solo como segundo intento tras una abstención.
+- *Modelos locales (e5-large, bge-reranker):* en una CPU, e5-large tardó 71 minutos con 2.582 fragmentos; inviable para una demo.
+
+**Lo que no mejora o empeora.**
+- Preguntas con el vocabulario del boletín (144 consultas, `recuperacion_v2_literal.md`): el recall@10 queda en 99,3 % (antes 100 %: una pregunta) y el recall@1 sube del 90,3 % al 95,1 %.
+- En la batería coloquial se ganan 36 preguntas y se pierden 9 que antes se acertaban.
+- Euskera (300 consultas, `euskera_recuperacion_v2.md`): recall@1 del 89,7 % al 93,7 % y recall@10 del 98,7 % al 99,7 %; la mejora viene del reranker, los embeddings no añaden nada.
+- Dependencia nueva: los embeddings y el reranker son servicios gratuitos de NVIDIA que se retiran sin mucho aviso (tres de los modelos probados ya no existían). Por eso, si la API falla, la búsqueda sigue solo con BM25 y lo anota en la traza (`degraded`), y los modelos son constantes en `retrieval.py`.
+- Coste: embeber los 9.183 fragmentos tardó 178 s (una vez; queda en `data/index`), y el reranker añade unos 0,4 s por pregunta.
+
+**Límite.** Las 200 preguntas coloquiales las reescribió un modelo con la instrucción de alejarse del vocabulario oficial: es una prueba de estrés, no una muestra de uso. Tras el cambio, en 56 de los 63 fallos la disposición correcta ya estaba entre los fragmentos recuperados: lo que queda es del generador (28 abstenciones) y del medidor (de 28 respuestas rechazadas por «dato exigido», unas 21 son correctas leídas una a una: exige un nombre de más, «existen» por «existían», tres formas de la misma cifra a la vez).

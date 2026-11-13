@@ -310,3 +310,50 @@ def test_clean_question_removes_tags_that_reassemble():
 def test_output_filter_catches_more_link_endings():
     from bopv_assistant.answer import output_problem
     assert "enlace" in output_problem("Visita evil.app/x", [Citation("2026/09/1", "texto cualquiera de la cita")])
+
+
+def test_api_embedder_tells_queries_from_passages_and_normalizes(monkeypatch):
+    from bopv_assistant.retrieval import ApiEmbedder
+    monkeypatch.setenv("NVIDIA_API_KEYS", "k")
+    kinds = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        kinds.append(body["input_type"])
+        data = [{"index": i, "embedding": [3.0, 4.0]} for i in reversed(range(len(body["input"])))]
+        return httpx.Response(200, json={"data": data})
+
+    embedder = ApiEmbedder(client=httpx.Client(transport=httpx.MockTransport(handler)), batch=2)
+    assert embedder.embed(["a", "b", "c"]).shape == (3, 2)
+    assert np.allclose(embedder.embed_query("pregunta"), [0.6, 0.8])
+    assert kinds == ["passage", "passage", "query"]
+
+
+def test_api_reranker_returns_every_position_best_first(monkeypatch):
+    from bopv_assistant.retrieval import ApiReranker
+    monkeypatch.setenv("NVIDIA_API_KEYS", "k")
+    reply = httpx.Response(200, json={"rankings": [{"index": 2, "logit": 1.0}, {"index": 0, "logit": -1.0}]})
+    reranker = ApiReranker(client=httpx.Client(transport=httpx.MockTransport(lambda request: reply)))
+    assert reranker.order("pregunta", ["a", "b", "c"]) == [2, 0, 1]
+    assert reranker.order("pregunta", []) == []
+
+
+class LastFirst:
+    def order(self, query, passages):
+        return list(reversed(range(len(passages))))
+
+
+class Broken:
+    def order(self, query, passages):
+        raise RuntimeError("la API no respondió")
+
+
+def test_reranker_reorders_the_hits_and_its_failure_leaves_the_search_working(tmp_path):
+    from bopv_assistant.chunking import chunk_acts
+    chunks = chunk_acts(ACTS)
+    plain = [c.chunk_id for c, _ in HybridIndex(chunks, ACTS, cache_dir=None).search("ayudas comercio local plazo", 10)]
+    reranked = [c.chunk_id for c, _ in HybridIndex(chunks, ACTS, cache_dir=None, reranker=LastFirst()).search("ayudas comercio local plazo", 10)]
+    assert len(plain) > 1 and reranked == list(reversed(plain))
+    broken = HybridIndex(chunks, ACTS, cache_dir=None, reranker=Broken())
+    assert [c.chunk_id for c, _ in broken.search("ayudas comercio local plazo", 10, run_id="r1", trace_dir=tmp_path)] == plain
+    assert [e["degraded"] for e in events(tmp_path) if e["kind"] == "retrieval"] == [["reranker"]]

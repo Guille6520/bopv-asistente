@@ -52,26 +52,26 @@ Cada batería, de dónde salen sus preguntas y qué validación tiene: [docs/eva
 - **Una cita literal puede ser irrelevante.** El verificador garantiza que existe, no que responda; por eso hay un revisor que comprueba tres cosas por separado.
 - **Un medidor también falla.** Una auditoría encontró que varias cifras estaban infladas por abstenciones fáciles; se corrigió el medidor y se añadió la línea base a cada informe.
 - **El fallo que queda:** una pregunta general contestada con un caso concreto de una convocatoria, con cita real. Un cambio en el revisor lo redujo de 18 a 4 respuestas en las ciudadanas sin tocar las 50 originales.
-- **La rama vectorial no aportaba nada.** Midiendo si la disposición correcta está entre los 10 primeros fragmentos, el BM25 solo acierta el 100 % (98,6 % con consultas reescritas en lenguaje cotidiano) y el híbrido con MiniLM el 93 %; de punta a punta no empeora nada. Desde la decisión 28 la recuperación es solo BM25 (`BOPV_EMBEDDINGS=on` reactiva la híbrida). En euskera, MiniLM ni siquiera encuentra el 40 %.
+- **La recuperación se decidió midiendo, dos veces.** Primero se quitó la rama vectorial: con preguntas parecidas a los textos, el BM25 solo acertaba el 100 % de recall@10 y el híbrido con MiniLM el 93 % (decisión 28). Después se escribieron 200 preguntas muy coloquiales y el BM25 cayó al 76 %. Con embeddings modernos y un reranker sube al **95,5 %** (primer puesto: del 56,5 % al 87,5 %), y las respuestas correctas de punta a punta pasan de 110/200 a **137/200** (decisión 29). Las preguntas literales no empeoran (99,3 %). Cada pieza está medida por separado en [docs/rag-design.md](docs/rag-design.md).
 - **Más información no siempre mejora.** Indexar los anexos en PDF gana cobertura (0 a 11 de 13) pero empeora algo las comparaciones entre disposiciones hermanas (45-46/50): es opcional.
 
 ## Cómo funciona
 
 ```
-BOPV (API abierta) ─> ingesta ─> chunking por artículos ─> índice BM25 (la rama de embeddings es opcional)
+BOPV (API abierta) ─> ingesta ─> chunking por artículos ─> índice híbrido (BM25 + embeddings) ─> reranker
 pregunta ─> saneado ─> recuperación (14 fragmentos) ─> LLM ─> verificador de citas ─> revisor ─> respuesta o abstención
                    └──────────── cada paso escribe una traza JSONL (data/traces/) ───────────────┘
 trazas ─> web/ (La Ventanilla: modo juego y modo ingeniero)      evaluación: baterías + medidor
 ```
 
 - **Router de LLM** (`llm_router.py`): varias claves y modelos, parámetros por modelo, enfriamiento por clave o por modelo, y una cadena distinta por rol. Hoy los tres modelos son de la misma familia (Nemotron), así que el revisor no es independiente del que responde.
-- **Núcleo RAG** (`chunking.py`, `retrieval.py`, `answer.py`): chunking por artículos (≤1200 caracteres), recuperación BM25 (híbrida opcional), respuesta en JSON con citas, verificador, revisor y un reescritor de consultas tras una abstención.
+- **Núcleo RAG** (`chunking.py`, `retrieval.py`, `answer.py`): chunking por artículos (≤1200 caracteres), recuperación híbrida (BM25 + embeddings por API, fusión RRF) con reranker y degradación a BM25 si la API falla, respuesta en JSON con citas, verificador, revisor y un reescritor de consultas tras una abstención.
 - **Guardarraíles** (`answer.py`, `api.py`): la pregunta se sanea (Unicode unificado, etiquetas propias fuera) y se entrega como información, nunca como instrucciones; un filtro de salida descarta enlaces, HTML, marcas de fuga y cifras que la disposición citada no contiene; el revisor falla cerrado (si cae, no aprueba); límites diarios y caché.
 - **Evaluación** (`evals.py`, `data/eval/`): comprobaciones automáticas, juez LLM y un corredor que espera y reanuda ante caídas del proveedor.
 - **Euskera** (`--lang eu` en la ingesta y el generador, `lang: eu` en la API y la web): corpus en euskera, respuesta y citas en euskera, medidor tolerante a las declinaciones. Detalle y fallos en [docs/euskera.md](docs/euskera.md).
 - **Web** (`web/`): La Ventanilla, con ejecuciones reales grabadas y selector de idioma ES/EU en el formulario. Contrato de datos en [docs/contracts.md](docs/contracts.md).
 
-Glosario breve: *RAG* (recuperar textos y contestar solo con ellos), *chunking* (partir cada disposición en fragmentos), *BM25* (coincidencia de palabras), *embedding* (número que representa el significado), *RRF* (fusión de dos clasificaciones), *abstención* (responder «No lo encuentro»), *disposición* (cada texto publicado en el boletín), *Zuzenean* (servicio de atención ciudadana del Gobierno Vasco).
+Glosario breve: *RAG* (recuperar textos y contestar solo con ellos), *chunking* (partir cada disposición en fragmentos), *BM25* (coincidencia de palabras), *embedding* (número que representa el significado), *RRF* (fusión de dos clasificaciones), *reranker* (modelo que lee la pregunta junto a cada fragmento candidato y los reordena), *abstención* (responder «No lo encuentro»), *disposición* (cada texto publicado en el boletín), *Zuzenean* (servicio de atención ciudadana del Gobierno Vasco).
 
 ## Probarlo
 
@@ -94,7 +94,7 @@ En Linux o macOS: `source .venv/bin/activate` y `python -m ...`.
 .venv\Scripts\python -m bopv_assistant.ask "¿Qué plazo hay para presentar solicitudes en la convocatoria de ayudas STEAM Euskadi?"
 ```
 
-La primera pregunta construye el índice en memoria; solo con `BOPV_EMBEDDINGS=on` descarga el modelo de embeddings (~220 MB). Los modelos gratuitos cambian a menudo, por eso **se configuran en `.env`** (`NVIDIA_API_KEYS`, `NVIDIA_MODELS`, `NVIDIA_MODELS_<ROL>`, `NVIDIA_MODEL_PARAMS`). Para añadir otro proveedor compatible con la API de OpenAI basta una línea en `PROVIDERS` de `llm_router.py`.
+La primera pregunta construye el índice: pide a la API los embeddings del corpus (unos minutos la primera vez; después se leen de `data/index`). `BOPV_EMBEDDINGS=off` usa solo BM25 y `BOPV_RERANK=off` quita el reranker. Los modelos gratuitos cambian a menudo, por eso **se configuran en `.env`** (`NVIDIA_API_KEYS`, `NVIDIA_MODELS`, `NVIDIA_MODELS_<ROL>`, `NVIDIA_MODEL_PARAMS`). Para añadir otro proveedor compatible con la API de OpenAI basta una línea en `PROVIDERS` de `llm_router.py`.
 
 **Evaluar** (con el corpus de tres meses; los datos se regeneran con `ingest`):
 
@@ -113,7 +113,7 @@ $env:BOPV_DATA_GLOB = "data/raw_big/*.es.jsonl"
 
 ## Decisiones de diseño
 
-Las principales, con la alternativa descartada y la evidencia, en [docs/decisiones.md](docs/decisiones.md): citas literales verificadas por código; BM25 como recuperación por defecto tras medir que la rama vectorial no aportaba (decisión 28); contexto de 14 fragmentos con una segunda pasada de 30 tras una abstención; razonamiento apagado salvo al reparar; revisor que falla cerrado; router propio en lugar de un framework; baterías con línea base; trazas JSONL como contrato; web estática sin backend.
+Las principales, con la alternativa descartada y la evidencia, en [docs/decisiones.md](docs/decisiones.md): citas literales verificadas por código; recuperación híbrida con reranker, elegida midiendo cada pieza (decisiones 28 y 29); contexto de 14 fragmentos con una segunda pasada de 30 tras una abstención; razonamiento apagado salvo al reparar; revisor que falla cerrado; router propio en lugar de un framework; baterías con línea base; trazas JSONL como contrato; web estática sin backend.
 
 ## Límites conocidos
 

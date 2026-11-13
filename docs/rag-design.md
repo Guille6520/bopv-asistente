@@ -114,6 +114,35 @@ El análisis de recuperación en euskera (`docs/euskera.md`) mostró que el Mini
 
 Nueve preguntas cambian de resultado, en los dos sentidos: la diferencia está dentro del ruido entre ejecuciones. Conclusión: **la rama vectorial actual no aporta nada medible en nuestras baterías** y apagarla no empeora nada; simplifica el arranque (no hace falta el modelo de 220 MB ni embeber el corpus). Cautela: nuestras preguntas se generaron desde los textos y comparten vocabulario con ellos, lo que favorece al BM25; con preguntas más coloquiales o parafraseadas la rama vectorial podría aportar más. Para comprobarlo se reescribieron las mismas 144 consultas con lenguaje cotidiano (`data/euskera/coloquial/reescribir.py`, resultados en `data/eval/castellano_coloquial_recuperacion.md`): BM25 solo **98,6 %** en recall@10, híbrido actual **93,8 %**, MiniLM solo 81,2 %. La reescritura conservó bastantes términos del original (el modelo no parafraseó con tanta libertad como se le pidió), así que la prueba es más suave de lo ideal; aun así, la rama vectorial no mejora nunca. **Decisión 28: el valor por defecto pasa a ser solo BM25**; `BOPV_EMBEDDINGS=on` reactiva la búsqueda híbrida.
 
+### Ensayo: embeddings modernos y reranker (12 y 13 de noviembre)
+
+La cautela del ensayo anterior se comprobó con una prueba más dura: 200 preguntas de `ampliacion.jsonl` reescritas en lenguaje muy coloquial («cuanta pasta han repartido para meter lo digital en la comida y la madera»), con un 34 % de vocabulario compartido con la pregunta original (`data/eval/coloquial.jsonl`). Con ellas el BM25 solo cae del 100 % al **76,0 %** de recall@10 y el asistente acierta 110/200 (55 %), con 55 abstenciones indebidas.
+
+Se midieron por separado tres piezas (`retrieval_eval.py`, 534 disposiciones, 9.183 fragmentos):
+
+| Configuración | Coloquial recall@1 | Coloquial recall@10 | Literal recall@1 | Literal recall@10 |
+|---|---|---|---|---|
+| BM25 | 56,5 % | 76,0 % | 90,3 % | 100 % |
+| BM25 + MiniLM (híbrido anterior) | 46,0 % | 75,5 % | n/d | 93,1 % |
+| BM25 + reranker | 75,0 % | 82,5 % | 95,1 % | 99,3 % |
+| nemotron-1b solo | 84,5 % | 93,5 % | 92,4 % | 99,3 % |
+| BM25 + nemotron-1b | 69,0 % | 90,5 % | 93,1 % | 97,9 % |
+| **BM25 + nemotron-1b + reranker** | **87,5 %** | **95,5 %** | **95,1 %** | **99,3 %** |
+| BM25 + nemotron-8b + reranker | 89,5 % | 97,0 % | 95,1 % | 99,3 % |
+
+Lecturas: (1) el problema de la rama vectorial era MiniLM, no la idea: un modelo de embeddings actual acierta el doble; (2) la fusión RRF con BM25 por sí sola *baja* el primer puesto respecto al denso solo (69,0 % frente a 84,5 %), porque el BM25 mete candidatos peores arriba; el reranker lo corrige y deja la mejor cifra; (3) reescribir la consulta con el modelo antes de buscar no aporta (`recuperacion_v2_reescrita.md`).
+
+De punta a punta, con la batería coloquial:
+
+| | BM25 | BM25 + nemotron-1b + reranker |
+|---|---|---|
+| Correctas | 110/200 (55 %) | **137/200 (68 %)** |
+| Abstención indebida | 55 | 28 |
+| Cita la disposición correcta | 136 | 165 |
+| Cita correcta cuando responde | 94 % | 96 % |
+
+36 preguntas pasan a acertarse y 9 dejan de acertarse. De los 63 fallos que quedan, en 56 la disposición correcta estaba entre los 14 fragmentos: 22 son abstenciones del generador con la evidencia delante, 6 citan una disposición hermana y 28 son rechazos del medidor por un dato exigido, de los que unas 21 son respuestas correctas al leerlas (≈158/200, 79 %, en lectura manual). El cuello de botella ha pasado de la recuperación al generador y al medidor. **Decisión 29: BM25 + embeddings por API + reranker por defecto**, con degradación a BM25 si la API falla.
+
 ## Respuesta y verificación (`answer.py`)
 
 El modelo devuelve JSON (`abstain`, `answer`, `citations[{act_id, quote}]`). El verificador comprueba que cada `quote` aparece en el texto completo de la disposición citada, sin distinguir mayúsculas, acentos ni puntuación, y exige al menos 4 palabras. Si falta alguna cita, no hay citas, el JSON no se puede leer o el modelo se abstiene, el resultado es `abstained=True` con «No lo encuentro…». Es deliberadamente estricto: una cita inventada invalida toda la respuesta. Esto garantiza que lo citado existe, no que la respuesta se deduzca de la cita; eso lo mide la evaluación.

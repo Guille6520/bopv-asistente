@@ -8,6 +8,7 @@ Uso:  python -m bopv_assistant.retrieval_eval --docs data/euskera/rag_eu_documen
           --domain "legal texts" --out data/eval/euskera_recuperacion.md
 """
 import argparse
+import hashlib
 import json
 import re
 import time
@@ -17,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from .chunking import chunk_act
-from .retrieval import BM25, RRF_K, FastEmbedder, strip_accents
+from .retrieval import BM25, INDEX_DIR, RERANK_DEPTH, RRF_K, ApiEmbedder, ApiReranker, FastEmbedder, strip_accents
 from .retrieval import tokenize as tokenize_es
 
 KS = (1, 5, 10, 20)
@@ -49,6 +50,7 @@ def ngram_tokens(text: str, n: int = 4) -> list[str]:
 TOKENIZERS = {"palabra": tokenize_es, "plana": plain_tokens, "snowball": snowball_tokens, "ngram4": ngram_tokens}
 DENSE = {"minilm": ("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2", "", ""),
          "e5": ("intfloat/multilingual-e5-large", "query: ", "passage: ")}  # e5 exige estos prefijos
+API_DENSE = {"nemo1b": "nvidia/nemotron-3.5-embed-1b", "nemo8b": "nvidia/nemotron-3.5-embed-8b"}  # por API: demasiado grandes para una CPU
 CONFIGS = {  # nombre -> ramas que se fusionan con RRF
     "BM25 palabra (castellano)": ["bm25:palabra"], "BM25 plana": ["bm25:plana"], "BM25 snowball": ["bm25:snowball"], "BM25 n-gramas 4": ["bm25:ngram4"],
     "BM25 snowball + n-gramas": ["bm25:snowball", "bm25:ngram4"],
@@ -57,6 +59,11 @@ CONFIGS = {  # nombre -> ramas que se fusionan con RRF
     "palabra + e5": ["bm25:palabra", "dense:e5"], "snowball + e5": ["bm25:snowball", "dense:e5"],
     "n-gramas + e5": ["bm25:ngram4", "dense:e5"], "snowball + n-gramas + e5": ["bm25:snowball", "bm25:ngram4", "dense:e5"],
     "snowball + n-gramas + MiniLM": ["bm25:snowball", "bm25:ngram4", "dense:minilm"],
+    "denso nemotron-1b": ["dense:nemo1b"], "denso nemotron-8b": ["dense:nemo8b"],
+    "palabra + nemotron-1b": ["bm25:palabra", "dense:nemo1b"], "palabra + nemotron-8b": ["bm25:palabra", "dense:nemo8b"],
+    "palabra -> reranker": ["rerank:bm25:palabra"],
+    "palabra + nemotron-1b -> reranker": ["rerank:bm25:palabra+dense:nemo1b"],
+    "palabra + nemotron-8b -> reranker": ["rerank:bm25:palabra+dense:nemo8b"],
 }
 
 
@@ -82,7 +89,23 @@ def lexical_ranking(chunks: list, queries: list[str], tokenizer) -> np.ndarray:
     return out
 
 
+def cached_vectors(embedder: ApiEmbedder, texts: list[str], kind: str) -> np.ndarray:
+    """Vectores de la API guardados en disco: repetir la medición no vuelve a pedirlos."""
+    digest = hashlib.sha1("\n".join([embedder.name, kind, *texts]).encode()).hexdigest()[:16]
+    cache = INDEX_DIR / f"api-{digest}.npy"
+    if cache.exists():
+        return np.load(cache)
+    vectors = embedder.embed(texts, kind)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    np.save(cache, vectors)
+    return vectors
+
+
 def dense_ranking(chunks: list, queries: list[str], model_key: str) -> np.ndarray:
+    if model_key in API_DENSE:
+        embedder = ApiEmbedder(API_DENSE[model_key])
+        vectors = cached_vectors(embedder, [c.index_text for c in chunks], "passage")
+        return np.argsort(-(cached_vectors(embedder, queries, "query") @ vectors.T), axis=1)[:, :POOL]
     model, query_prefix, passage_prefix = DENSE[model_key]
     embedder = FastEmbedder(model)
     vectors = embedder.embed([passage_prefix + c.index_text for c in chunks])
@@ -100,6 +123,16 @@ def fuse(rankings: list[np.ndarray], q: int, top: int) -> list[int]:
             if i >= 0:
                 fused[int(i)] += 1 / (RRF_K + rank + 1)
     return [i for i, _ in fused.most_common(top)]
+
+
+def rerank_ranking(chunks: list, queries: list[str], rankings: list[np.ndarray], reranker, depth: int = RERANK_DEPTH) -> np.ndarray:
+    """Fusiona las ramas, da los `depth` primeros candidatos al reranker y devuelve la clasificación reordenada."""
+    out = np.zeros((len(queries), depth), dtype=int) - 1
+    for q, query in enumerate(queries):
+        candidates = fuse(rankings, q, depth)
+        ordered = [candidates[i] for i in reranker.order(query, [chunks[i].index_text for i in candidates])]
+        out[q, :len(ordered)] = ordered
+    return out
 
 
 def metrics(rankings: list[np.ndarray], chunks: list, targets: list[str]) -> dict:
@@ -135,10 +168,16 @@ def main(argv: list[str] | None = None) -> int:
     skip = {s for s in args.skip.split(",") if s}
     branches: dict[str, np.ndarray] = {}
     timing: dict[str, float] = {}
-    for name in sorted({b for members in CONFIGS.values() for b in members} - skip):
+    wanted = {b for members in CONFIGS.values() for b in members} - skip
+    for name in sorted(wanted, key=lambda b: (b.startswith("rerank:"), b)):  # las ramas con reranker van al final: necesitan las otras
         started = time.monotonic()
-        kind, key = name.split(":")
-        branches[name] = lexical_ranking(chunks, queries, TOKENIZERS[key]) if kind == "bm25" else dense_ranking(chunks, queries, key)
+        kind, key = name.split(":", 1)
+        if kind == "rerank":
+            if any(member not in branches for member in key.split("+")):
+                continue
+            branches[name] = rerank_ranking(chunks, queries, [branches[member] for member in key.split("+")], ApiReranker())
+        else:
+            branches[name] = lexical_ranking(chunks, queries, TOKENIZERS[key]) if kind == "bm25" else dense_ranking(chunks, queries, key)
         timing[name] = time.monotonic() - started
         print(f"{name}: {timing[name]:.0f} s", flush=True)
 
