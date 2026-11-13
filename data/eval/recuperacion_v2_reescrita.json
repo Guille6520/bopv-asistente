@@ -1,0 +1,58 @@
+{
+ "BM25 palabra (castellano)": {
+  "recall@1": 0.615,
+  "recall@5": 0.695,
+  "recall@10": 0.735,
+  "recall@20": 0.79,
+  "mrr@10": 0.6527757936507936
+ },
+ "denso nemotron-1b": {
+  "recall@1": 0.855,
+  "recall@5": 0.92,
+  "recall@10": 0.95,
+  "recall@20": 0.955,
+  "mrr@10": 0.8851805555555555
+ },
+ "denso nemotron-8b": {
+  "recall@1": 0.855,
+  "recall@5": 0.945,
+  "recall@10": 0.955,
+  "recall@20": 0.965,
+  "mrr@10": 0.8940555555555556
+ },
+ "palabra + nemotron-1b": {
+  "recall@1": 0.73,
+  "recall@5": 0.855,
+  "recall@10": 0.895,
+  "recall@20": 0.95,
+  "mrr@10": 0.78378373015873
+ },
+ "palabra + nemotron-8b": {
+  "recall@1": 0.71,
+  "recall@5": 0.855,
+  "recall@10": 0.915,
+  "recall@20": 0.945,
+  "mrr@10": 0.7766309523809524
+ },
+ "palabra -> reranker": {
+  "recall@1": 0.74,
+  "recall@5": 0.795,
+  "recall@10": 0.8,
+  "recall@20": 0.805,
+  "mrr@10": 0.7601249999999999
+ },
+ "palabra + nemotron-1b -> reranker": {
+  "recall@1": 0.86,
+  "recall@5": 0.94,
+  "recall@10": 0.945,
+  "recall@20": 0.945,
+  "mrr@10": 0.8924166666666667
+ },
+ "palabra + nemotron-8b -> reranker": {
+  "recall@1": 0.86,
+  "recall@5": 0.94,
+  "recall@10": 0.95,
+  "recall@20": 0.955,
+  "mrr@10": 0.8939642857142858
+ }
+}

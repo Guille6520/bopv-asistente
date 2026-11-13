@@ -16,7 +16,12 @@ from . import trace
 from .chunking import Chunk, chunk_acts, load_acts
 
 EMBED_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+API_EMBED_MODEL = "nvidia/nemotron-3.5-embed-1b"
+RERANK_MODEL = "nvidia/llama-nemotron-rerank-vl-1b-v2"
+EMBED_URL = "https://integrate.api.nvidia.com/v1/embeddings"
+RERANK_URL = "https://ai.api.nvidia.com/v1/retrieval/{model}/reranking"
 INDEX_DIR = Path("data/index")
+RERANK_DEPTH = 30  # cuántos candidatos lee el reranker
 RRF_K = 60
 
 
@@ -88,17 +93,82 @@ class FastEmbedder:
         return vectors / np.linalg.norm(vectors, axis=1, keepdims=True).clip(min=1e-9)
 
 
+class _NvidiaApi:
+    """Llamadas a la API de NVIDIA con las mismas claves que el generador: rota de clave y espera si el servicio pide calma."""
+
+    def __init__(self, client=None):
+        self._client = client
+
+    def post(self, url: str, body: dict) -> dict:
+        import httpx
+
+        from .llm_router import PROVIDERS
+        keys = PROVIDERS["nvidia"].api_keys
+        if not keys:
+            raise RuntimeError("falta NVIDIA_API_KEY para los embeddings o el reranker por API")
+        self._client = self._client or httpx.Client(timeout=60)
+        for attempt in range(8):
+            try:
+                response = self._client.post(url, json=body, headers={"Authorization": f"Bearer {keys[attempt % len(keys)]}"})
+            except httpx.HTTPError:
+                time.sleep(2 + attempt)
+                continue
+            if response.status_code == 200:
+                return response.json()
+            if response.status_code not in (429, 500, 502, 503, 504):
+                raise RuntimeError(f"la API respondió {response.status_code}: {response.text[:200]}")
+            time.sleep(2 + 2 * attempt)
+        raise RuntimeError(f"la API no respondió tras varios intentos: {url}")
+
+
+class ApiEmbedder(_NvidiaApi):
+    """Embeddings por API: un modelo grande y multilingüe que una CPU no puede mover. Distingue la consulta del pasaje."""
+
+    def __init__(self, model: str = API_EMBED_MODEL, client=None, batch: int = 48):
+        super().__init__(client)
+        self.name, self.batch = model, batch
+
+    def embed(self, texts: list[str], kind: str = "passage") -> np.ndarray:
+        rows: list = []
+        for start in range(0, len(texts), self.batch):
+            data = self.post(EMBED_URL, {"model": self.name, "input": texts[start:start + self.batch], "input_type": kind,
+                                         "encoding_format": "float", "truncate": "END"})["data"]
+            rows += [item["embedding"] for item in sorted(data, key=lambda item: item["index"])]
+        vectors = np.array(rows, dtype=np.float32)
+        return vectors / np.linalg.norm(vectors, axis=1, keepdims=True).clip(min=1e-9)
+
+    def embed_query(self, text: str) -> np.ndarray:
+        return self.embed([text], "query")[0]
+
+
+class ApiReranker(_NvidiaApi):
+    """Reranker por API: lee la pregunta junto a cada fragmento candidato y los reordena por lo bien que la responden."""
+
+    def __init__(self, model: str = RERANK_MODEL, client=None):
+        super().__init__(client)
+        self.name = model
+
+    def order(self, query: str, passages: list[str]) -> list[int]:
+        """Posiciones de `passages`, de la más a la menos relevante para la consulta."""
+        if not passages:
+            return []
+        url = RERANK_URL.format(model=self.name.replace(".", "_"))
+        body = {"model": self.name, "query": {"text": query}, "passages": [{"text": p} for p in passages], "truncate": "END"}
+        ranked = [int(item["index"]) for item in self.post(url, body)["rankings"]]
+        return ranked + [i for i in range(len(passages)) if i not in set(ranked)]
+
+
 class HybridIndex:
     def __init__(self, chunks: list[Chunk], acts: dict[str, dict], embedder: Embedder | None = None,
-                 cache_dir: Path | None = INDEX_DIR):
-        self.chunks, self.acts, self.embedder = chunks, acts, embedder
+                 cache_dir: Path | None = INDEX_DIR, reranker=None):
+        self.chunks, self.acts, self.embedder, self.reranker = chunks, acts, embedder, reranker
         self.bm25 = BM25([tokenize(c.index_text) for c in chunks])
         self.vectors = self._load_vectors(cache_dir) if embedder and chunks else None
 
     @classmethod
-    def build(cls, paths: list[Path], embedder: Embedder | None = None, cache_dir: Path | None = INDEX_DIR):
+    def build(cls, paths: list[Path], embedder: Embedder | None = None, cache_dir: Path | None = INDEX_DIR, reranker=None):
         acts = load_acts(paths)
-        return cls(chunk_acts(acts), acts, embedder, cache_dir)
+        return cls(chunk_acts(acts), acts, embedder, cache_dir, reranker)
 
     def _load_vectors(self, cache_dir: Path | None) -> np.ndarray:
         digest = hashlib.sha1(self.embedder.name.encode())
@@ -123,16 +193,28 @@ class HybridIndex:
         pool = max(top_k * 5, 30)
         lexical = self.bm25.scores(tokenize(query))
         rankings = [[i for i in np.argsort(-lexical)[:pool] if lexical[i] > 0]]
+        degraded = []  # piezas por API que han fallado: la búsqueda sigue sin ellas en vez de dar error
         if self.vectors is not None:
-            sims = self.vectors @ self.embedder.embed([query])[0]
-            rankings.append(list(np.argsort(-sims)[:pool]))
+            try:
+                embed_query = getattr(self.embedder, "embed_query", None)  # los modelos por API distinguen consulta de pasaje
+                sims = self.vectors @ (embed_query(query) if embed_query else self.embedder.embed([query])[0])
+                rankings.append(list(np.argsort(-sims)[:pool]))
+            except RuntimeError:
+                degraded.append("embeddings")
         fused: Counter = Counter()
         for ranking in rankings:
             for rank, i in enumerate(ranking):
                 fused[int(i)] += 1 / (RRF_K + rank + 1)
-        hits = [(self.chunks[i], round(score, 5)) for i, score in fused.most_common(top_k)]
+        ranked = fused.most_common(max(top_k, RERANK_DEPTH) if self.reranker else top_k)
+        if self.reranker and ranked:
+            try:
+                order = self.reranker.order(query, [self.chunks[i].index_text for i, _ in ranked[:RERANK_DEPTH]])
+                ranked = [ranked[i] for i in order] + ranked[RERANK_DEPTH:]
+            except RuntimeError:
+                degraded.append("reranker")
+        hits = [(self.chunks[i], round(score, 5)) for i, score in ranked[:top_k]]
         if run_id:
-            trace.emit(run_id, "retriever", "retrieval", trace_dir, query=query, top_k=top_k,
+            trace.emit(run_id, "retriever", "retrieval", trace_dir, query=query, top_k=top_k, degraded=degraded,
                        latency_ms=int((time.monotonic() - started) * 1000),
                        hits=[{"act_id": c.act_id, "chunk_id": c.chunk_id, "score": s} for c, s in hits])
         return hits

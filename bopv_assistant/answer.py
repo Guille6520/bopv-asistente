@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import trace
 from .llm_router import AllProvidersFailed, LLMRouter
-from .retrieval import FastEmbedder, HybridIndex, strip_accents
+from .retrieval import ApiEmbedder, ApiReranker, FastEmbedder, HybridIndex, strip_accents
 
 ABSTAIN_TEXT = "No lo encuentro en las disposiciones del BOPV de las que dispongo."
 MIN_QUOTE_WORDS = 4
@@ -235,8 +235,12 @@ def default_index(lang: str = "es") -> HybridIndex:
             paths = sorted(Path(".").glob(glob))
             if not paths:
                 raise FileNotFoundError("No hay datos en data/raw; ejecuta primero bopv_assistant.ingest")
-            # por defecto solo BM25 (decisión 28: la rama vectorial no aportaba nada medible); BOPV_EMBEDDINGS=on reactiva la búsqueda híbrida
-            _default_indexes[lang] = HybridIndex.build(paths, FastEmbedder() if os.environ.get("BOPV_EMBEDDINGS", "off") == "on" else None)
+            # por defecto BM25 + embeddings por API + reranker (decisión 29). BOPV_EMBEDDINGS=off deja solo BM25 (decisión 28) y
+            # «local» usa MiniLM en la propia máquina; BOPV_RERANK=off quita el reranker
+            mode = os.environ.get("BOPV_EMBEDDINGS", "api")
+            embedder = ApiEmbedder() if mode == "api" else FastEmbedder() if mode in ("local", "on") else None
+            reranker = ApiReranker() if os.environ.get("BOPV_RERANK", "on") == "on" else None
+            _default_indexes[lang] = HybridIndex.build(paths, embedder, reranker=reranker)
         return _default_indexes[lang]
 
 
