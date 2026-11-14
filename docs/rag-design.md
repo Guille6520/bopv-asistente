@@ -141,7 +141,7 @@ De punta a punta, con la batería coloquial:
 | Cita la disposición correcta | 136 | 165 |
 | Cita correcta cuando responde | 94 % | 96 % |
 
-36 preguntas pasan a acertarse y 9 dejan de acertarse. De los 63 fallos que quedan, en 56 la disposición correcta estaba entre los 14 fragmentos: 22 son abstenciones del generador con la evidencia delante, 6 citan una disposición hermana y 28 son rechazos del medidor por un dato exigido, de los que unas 21 son respuestas correctas al leerlas (≈158/200, 79 %, en lectura manual). El cuello de botella ha pasado de la recuperación al generador y al medidor. **Decisión 29: BM25 + embeddings por API + reranker por defecto**, con degradación a BM25 si la API falla.
+En la batería larga `ampliacion.jsonl` (240 preguntas, redactadas sin forzar lo coloquial) el resultado es el mismo dentro del ruido: 152/200 con respuesta frente a 154/200, 12 abstenciones indebidas frente a 16, y una pregunta sin respuesta que ahora se contesta (39/40 frente a 40/40). 36 preguntas coloquiales pasan a acertarse y 9 dejan de acertarse. De los 63 fallos que quedan, en 56 la disposición correcta estaba entre los 14 fragmentos: 22 son abstenciones del generador con la evidencia delante, 6 citan una disposición hermana y 28 son rechazos del medidor por un dato exigido, de los que unas 21 son respuestas correctas al leerlas (≈158/200, 79 %, en lectura manual). El cuello de botella ha pasado de la recuperación al generador y al medidor. **Decisión 29: BM25 + embeddings por API + reranker por defecto**, con degradación a BM25 si la API falla.
 
 ## Respuesta y verificación (`answer.py`)
 

@@ -142,6 +142,7 @@ La rama vectorial no fallaba por ser vectorial, sino por el modelo: con uno mode
 - Preguntas con el vocabulario del boletín (144 consultas, `recuperacion_v2_literal.md`): el recall@10 queda en 99,3 % (antes 100 %: una pregunta) y el recall@1 sube del 90,3 % al 95,1 %.
 - En la batería coloquial se ganan 36 preguntas y se pierden 9 que antes se acertaban.
 - Euskera (300 consultas, `euskera_recuperacion_v2.md`): recall@1 del 89,7 % al 93,7 % y recall@10 del 98,7 % al 99,7 %; la mejora viene del reranker, los embeddings no añaden nada.
+- Batería larga de castellano (`ampliacion.jsonl`, 240 preguntas, `ampliacion_v2.report.md`): **sin cambio medible**. Con respuesta 152/200 (76 %) frente a 154/200 (77 %); abstenciones indebidas 12 frente a 16; cita correcta 182 frente a 177; abstención correcta 39/40 frente a 40/40 (una pregunta sin respuesta que ahora se contesta). La mejora se concentra en las preguntas coloquiales, donde BM25 ya fallaba; en las demás no aporta ni resta.
 - Dependencia nueva: los embeddings y el reranker son servicios gratuitos de NVIDIA que se retiran sin mucho aviso (tres de los modelos probados ya no existían). Por eso, si la API falla, la búsqueda sigue solo con BM25 y lo anota en la traza (`degraded`), y los modelos son constantes en `retrieval.py`.
 - Coste: embeber los 9.183 fragmentos tardó 178 s (una vez; queda en `data/index`), y el reranker añade unos 0,4 s por pregunta.
 
