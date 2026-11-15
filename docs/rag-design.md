@@ -116,7 +116,7 @@ Nueve preguntas cambian de resultado, en los dos sentidos: la diferencia está d
 
 ### Ensayo: embeddings modernos y reranker (12 y 13 de noviembre)
 
-La cautela del ensayo anterior se comprobó con una prueba más dura: 200 preguntas de `ampliacion.jsonl` reescritas en lenguaje muy coloquial («cuanta pasta han repartido para meter lo digital en la comida y la madera»), con un 34 % de vocabulario compartido con la pregunta original (`data/eval/coloquial.jsonl`). Con ellas el BM25 solo cae del 100 % al **76,0 %** de recall@10 y el asistente acierta 110/200 (55 %), con 55 abstenciones indebidas.
+La cautela del ensayo anterior se comprobó con una prueba más dura: 200 preguntas de `ampliacion.jsonl` reescritas en lenguaje muy coloquial («cuanta pasta han repartido para meter lo digital en la comida y la madera»), con un 34 % de vocabulario compartido con la pregunta original (`data/eval/coloquial.jsonl`). Con ellas el BM25 solo cae del 100 % al **76,0 %** de recall@10 y el asistente acierta 120/200 (60 %), con 55 abstenciones indebidas (110/200 antes de corregir 21 datos exigidos excesivos, ver más abajo).
 
 Se midieron por separado tres piezas (`retrieval_eval.py`, 534 disposiciones, 9.183 fragmentos):
 
@@ -136,12 +136,12 @@ De punta a punta, con la batería coloquial:
 
 | | BM25 | BM25 + nemotron-1b + reranker |
 |---|---|---|
-| Correctas | 110/200 (55 %) | **137/200 (68 %)** |
+| Correctas | 120/200 (60 %) | **158/200 (79 %)** |
 | Abstención indebida | 55 | 28 |
 | Cita la disposición correcta | 136 | 165 |
 | Cita correcta cuando responde | 94 % | 96 % |
 
-En la batería larga `ampliacion.jsonl` (240 preguntas, redactadas sin forzar lo coloquial) el resultado es el mismo dentro del ruido: 152/200 con respuesta frente a 154/200, 12 abstenciones indebidas frente a 16, y una pregunta sin respuesta que ahora se contesta (39/40 frente a 40/40). 36 preguntas coloquiales pasan a acertarse y 9 dejan de acertarse. De los 63 fallos que quedan, en 56 la disposición correcta estaba entre los 14 fragmentos: 22 son abstenciones del generador con la evidencia delante, 6 citan una disposición hermana y 28 son rechazos del medidor por un dato exigido, de los que unas 21 son respuestas correctas al leerlas (≈158/200, 79 %, en lectura manual). El cuello de botella ha pasado de la recuperación al generador y al medidor. **Decisión 29: BM25 + embeddings por API + reranker por defecto**, con degradación a BM25 si la API falla.
+En la batería larga `ampliacion.jsonl` (240 preguntas, redactadas sin forzar lo coloquial) el resultado es el mismo dentro del ruido: 152/200 con respuesta frente a 154/200, 12 abstenciones indebidas frente a 16, y una pregunta sin respuesta que ahora se contesta (39/40 frente a 40/40). 44 preguntas coloquiales pasan a acertarse y 6 dejan de acertarse. Tras la primera medición (137/200 y 110/200) se leyeron los fallos por «dato exigido» y se corrigieron 21 requisitos excesivos del generador, quitando lo que la pregunta no pedía o añadiendo una forma equivalente; las dos mediciones se reevaluaron con los mismos datos (`data/eval/coloquial.revision.md`: cada cambio con su motivo y los 7 casos que se dejaron como fallo). Quedan 42 fallos: 28 abstenciones del generador con la evidencia delante, 7 citas de una disposición hermana y 7 respuestas incompletas o erróneas. El cuello de botella ha pasado de la recuperación al generador. **Decisión 29: BM25 + embeddings por API + reranker por defecto**, con degradación a BM25 si la API falla.
 
 ## Respuesta y verificación (`answer.py`)
 

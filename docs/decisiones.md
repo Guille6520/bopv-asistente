@@ -130,7 +130,7 @@ Alternativa: dejarlo como estaba. Motivo: el fallo que quedaba, con cita real y 
 | **BM25 + nemotron-1b + reranker** | **87,5 %** | **95,5 %** | **0,906** |
 | BM25 + nemotron-8b + reranker | 89,5 % | 97,0 % | 0,926 |
 
-La rama vectorial no fallaba por ser vectorial, sino por el modelo: con uno moderno pasa del 48 % al 93,5 %. De punta a punta, la misma batería sube de 110/200 (55 %) a **137/200 (68 %)** y las abstenciones indebidas bajan de 55 a 28; cuando responde, cita la disposición correcta el 96 % de las veces (antes 94 %).
+La rama vectorial no fallaba por ser vectorial, sino por el modelo: con uno moderno pasa del 48 % al 93,5 %. De punta a punta, la misma batería sube de 120/200 (60 %) a **158/200 (79 %)** (datos exigidos corregidos tras ver los fallos: `data/eval/coloquial.revision.md`; antes de corregir, 110/200 y 137/200) y las abstenciones indebidas bajan de 55 a 28; cuando responde, cita la disposición correcta el 96 % de las veces (antes 94 %).
 
 **Alternativas descartadas.**
 - *nemotron-8b:* 1,5 puntos más de recall@10 (3 preguntas de 200, dentro del ruido) con vectores del doble de tamaño.
@@ -146,4 +146,4 @@ La rama vectorial no fallaba por ser vectorial, sino por el modelo: con uno mode
 - Dependencia nueva: los embeddings y el reranker son servicios gratuitos de NVIDIA que se retiran sin mucho aviso (tres de los modelos probados ya no existían). Por eso, si la API falla, la búsqueda sigue solo con BM25 y lo anota en la traza (`degraded`), y los modelos son constantes en `retrieval.py`.
 - Coste: embeber los 9.183 fragmentos tardó 178 s (una vez; queda en `data/index`), y el reranker añade unos 0,4 s por pregunta.
 
-**Límite.** Las 200 preguntas coloquiales las reescribió un modelo con la instrucción de alejarse del vocabulario oficial: es una prueba de estrés, no una muestra de uso. Tras el cambio, en 56 de los 63 fallos la disposición correcta ya estaba entre los fragmentos recuperados: lo que queda es del generador (28 abstenciones) y del medidor (de 28 respuestas rechazadas por «dato exigido», unas 21 son correctas leídas una a una: exige un nombre de más, «existen» por «existían», tres formas de la misma cifra a la vez).
+**Límite.** Las 200 preguntas coloquiales las reescribió un modelo con la instrucción de alejarse del vocabulario oficial: es una prueba de estrés, no una muestra de uso. Tras el cambio, en 56 de los 63 fallos la disposición correcta ya estaba entre los fragmentos recuperados: de los 63 fallos que había, 21 eran un requisito excesivo del generador (exigía un nombre, un número de artículo o un protocolo que la pregunta no pedía, o «existen» por «existían») y se corrigieron; los 42 que quedan son 28 abstenciones del generador con la evidencia delante, 7 citas de una disposición hermana y 7 respuestas incompletas o erróneas.
