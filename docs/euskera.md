@@ -104,6 +104,10 @@ Con las nueve primeras contadas como aciertos, la exactitud pasa a **90/112 (80 
 
 Decisión (puerta B): el modelo gratuito **es suficiente como punto de partida** para una versión en euskera con abstención segura. Hecho: la API acepta `lang` (`es`/`eu`; índice y caché por idioma, `data/raw_eu` o `BOPV_DATA_GLOB_EU`) y la web tiene un selector ES/EU junto a la pregunta. Para publicar la versión en euskera hace falta desplegar el corpus `data/raw_eu` (se ingiere con `ingest --lang eu`).
 
+## Resultado con la recuperación de la decisión 29 (17 de noviembre de 2026)
+
+Las 112 preguntas de punta a punta con BM25 + embeddings + reranker (`data/eval/euskera_v2.report.md`): **86/112 (77 %)**, con respuesta 54/80, abstención correcta 32/32. Con solo BM25 y el mismo medidor eran 85/112. En recuperación el primer puesto sube del 89,7 % al 93,7 % (`data/eval/euskera_recuperacion_v2.md`), pero la respuesta no cambia: los fallos que quedan (14 abstenciones indebidas y 12 respuestas incompletas) son del generador, no de la recuperación. La medición destapó además un fallo de robustez (el filtro de contenido de la API de embeddings rechazaba un texto del corpus en euskera y tumbaba el índice entero), ya corregido (decisión 29).
+
 ## Plan por fases
 
 **Fase 0: recuperación en euskera (hecha el 10 de noviembre; resultados arriba).**

@@ -357,3 +357,30 @@ def test_reranker_reorders_the_hits_and_its_failure_leaves_the_search_working(tm
     broken = HybridIndex(chunks, ACTS, cache_dir=None, reranker=Broken())
     assert [c.chunk_id for c, _ in broken.search("ayudas comercio local plazo", 10, run_id="r1", trace_dir=tmp_path)] == plain
     assert [e["degraded"] for e in events(tmp_path) if e["kind"] == "retrieval"] == [["reranker"]]
+
+
+def test_a_text_the_api_rejects_gets_a_null_vector_instead_of_breaking_the_index(monkeypatch):
+    from bopv_assistant.retrieval import ApiEmbedder
+    monkeypatch.setenv("NVIDIA_API_KEYS", "k")
+
+    def handler(request):
+        texts = json.loads(request.content)["input"]
+        if "prohibido" in texts:
+            return httpx.Response(422, json={"error": {"message": "input rejected by content safety screening"}})
+        return httpx.Response(200, json={"data": [{"index": i, "embedding": [3.0, 4.0]} for i in range(len(texts))]})
+
+    embedder = ApiEmbedder(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    vectors = embedder.embed(["a", "prohibido", "c"])
+    assert np.allclose(vectors[0], [0.6, 0.8]) and np.allclose(vectors[1], [0, 0]) and np.allclose(vectors[2], [0.6, 0.8])
+
+
+def test_an_embedding_outage_at_build_time_leaves_a_bm25_index():
+    class Down:
+        name = "down"
+
+        def embed(self, texts):
+            raise RuntimeError("la API no respondió")
+
+    from bopv_assistant.chunking import chunk_acts
+    built = HybridIndex(chunk_acts(ACTS), ACTS, Down(), cache_dir=None)
+    assert built.vectors is None and built.search("ayudas comercio local", 3)

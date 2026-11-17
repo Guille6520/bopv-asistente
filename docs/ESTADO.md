@@ -55,7 +55,7 @@ La lista completa está en el README. Los más relevantes para retomar:
 ## Siguientes pasos razonables
 
 - **Recuperación híbrida con reranker por defecto** (decisión 29): BM25 + `nemotron-3.5-embed-1b` + reranker, los dos por la API gratuita de NVIDIA; si falla, sigue solo con BM25. `BOPV_EMBEDDINGS=off` vuelve a la decisión 28. Batería coloquial: de 120/200 a 158/200.
-- **El cuello de botella ya no es la recuperación:** en 56 de los 63 fallos que había antes de corregir los datos exigidos la disposición correcta estaba recuperada; quedan 42 fallos (28 abstenciones, 7 citas de otra disposición, 7 respuestas incompletas o erróneas). Siguiente: probar un generador de más capacidad.
+- **El cuello de botella ya no es la recuperación:** en 56 de los 63 fallos que había antes de corregir los datos exigidos la disposición correcta estaba recuperada; quedan 42 fallos (28 abstenciones, 7 citas de otra disposición, 7 respuestas incompletas o erróneas). Probado `poolside/laguna-xs-2.1` como generador (101/200: peor) y el euskera de punta a punta con la recuperación nueva (86/112, sin cambio). Siguiente: un generador de pago, que hay que decidir con el propietario (proveedor y clave).
 - **Producción:** la guía por fases, con los bloqueos y el criterio para abrir, está en [PRODUCCION.md](PRODUCCION.md).
 - **Anexos en PDF:** limitar cuántos fragmentos de anexo entran en el contexto (o puntuarlos aparte) y repetir las 50; si no bajan, activar `data/raw_pdf` por defecto.
 - **Plurales en la búsqueda:** `tokenize` convierte «bases» en `bas` pero «base» en `base`, y «importes»/«importe» igual. Una normalización que unifique singular y plural podría mejorar BM25; hay que medirla contra las 50 y la generalización antes de adoptarla.
