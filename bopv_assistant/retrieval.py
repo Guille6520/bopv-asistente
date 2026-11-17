@@ -93,6 +93,10 @@ class FastEmbedder:
         return vectors / np.linalg.norm(vectors, axis=1, keepdims=True).clip(min=1e-9)
 
 
+class ApiRejected(RuntimeError):
+    """La API rechazó la petición (p. ej. 422 por el filtro de contenido): reintentar no sirve."""
+
+
 class _NvidiaApi:
     """Llamadas a la API de NVIDIA con las mismas claves que el generador: rota de clave y espera si el servicio pide calma."""
 
@@ -116,7 +120,7 @@ class _NvidiaApi:
             if response.status_code == 200:
                 return response.json()
             if response.status_code not in (429, 500, 502, 503, 504):
-                raise RuntimeError(f"la API respondió {response.status_code}: {response.text[:200]}")
+                raise ApiRejected(f"la API respondió {response.status_code}: {response.text[:200]}")
             time.sleep(2 + 2 * attempt)
         raise RuntimeError(f"la API no respondió tras varios intentos: {url}")
 
@@ -128,12 +132,27 @@ class ApiEmbedder(_NvidiaApi):
         super().__init__(client)
         self.name, self.batch = model, batch
 
+    def _rows(self, texts: list[str], kind: str) -> list:
+        """Vectores de un lote. Si la API rechaza el lote (filtro de contenido), lo parte por la mitad hasta aislar el texto
+        rechazado, que queda sin vector (None): un texto no puede dejar sin índice a todo el corpus."""
+        try:
+            data = self.post(EMBED_URL, {"model": self.name, "input": texts, "input_type": kind,
+                                         "encoding_format": "float", "truncate": "END"})["data"]
+        except ApiRejected:
+            if len(texts) == 1:
+                return [None]
+            half = len(texts) // 2
+            return self._rows(texts[:half], kind) + self._rows(texts[half:], kind)
+        return [item["embedding"] for item in sorted(data, key=lambda item: item["index"])]
+
     def embed(self, texts: list[str], kind: str = "passage") -> np.ndarray:
         rows: list = []
         for start in range(0, len(texts), self.batch):
-            data = self.post(EMBED_URL, {"model": self.name, "input": texts[start:start + self.batch], "input_type": kind,
-                                         "encoding_format": "float", "truncate": "END"})["data"]
-            rows += [item["embedding"] for item in sorted(data, key=lambda item: item["index"])]
+            rows += self._rows(texts[start:start + self.batch], kind)
+        known = next((row for row in rows if row is not None), None)
+        if known is None:
+            raise ApiRejected("la API rechazó todos los textos")
+        rows = [row if row is not None else [0.0] * len(known) for row in rows]  # el rechazado queda con vector nulo: nunca saldrá entre los más parecidos
         vectors = np.array(rows, dtype=np.float32)
         return vectors / np.linalg.norm(vectors, axis=1, keepdims=True).clip(min=1e-9)
 
@@ -163,7 +182,10 @@ class HybridIndex:
                  cache_dir: Path | None = INDEX_DIR, reranker=None):
         self.chunks, self.acts, self.embedder, self.reranker = chunks, acts, embedder, reranker
         self.bm25 = BM25([tokenize(c.index_text) for c in chunks])
-        self.vectors = self._load_vectors(cache_dir) if embedder and chunks else None
+        try:
+            self.vectors = self._load_vectors(cache_dir) if embedder and chunks else None
+        except RuntimeError:  # la API de embeddings no responde al construir el índice: se sirve solo con BM25 en vez de caerse
+            self.vectors = None
 
     @classmethod
     def build(cls, paths: list[Path], embedder: Embedder | None = None, cache_dir: Path | None = INDEX_DIR, reranker=None):
