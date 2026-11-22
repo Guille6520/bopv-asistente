@@ -22,6 +22,9 @@ EMBED_URL = "https://integrate.api.nvidia.com/v1/embeddings"
 RERANK_URL = "https://ai.api.nvidia.com/v1/retrieval/{model}/reranking"
 INDEX_DIR = Path("data/index")
 RERANK_DEPTH = 30  # cuántos candidatos lee el reranker
+QUERY_BUDGET_S = 10.0  # espera máxima por búsqueda cuando la API falla (antes, hasta 5 minutos)
+BUILD_BUDGET_S = 120.0  # al construir el índice se espera más: es un trabajo de una vez
+CIRCUIT_OPEN_S = 60.0  # tras agotar la espera, tiempo sin volver a intentarlo
 LOCAL_RERANK_MODEL = "BAAI/bge-reranker-v2-m3-int8"  # 0,57 GB, Apache-2.0, multilingüe
 MODELS_DIR = Path("data/modelos")  # dónde se guardan los modelos locales (data/ no se sube a GitHub)
 RRF_K = 60
@@ -104,27 +107,38 @@ class _NvidiaApi:
 
     def __init__(self, client=None):
         self._client = client
+        self._down_until = 0.0  # circuito abierto: hasta este instante no se vuelve a llamar a la API
 
-    def post(self, url: str, body: dict) -> dict:
+    def post(self, url: str, body: dict, budget: float = QUERY_BUDGET_S) -> dict:
+        """`budget` son los segundos máximos esperando entre reintentos. Si se agota, el circuito se abre
+        CIRCUIT_OPEN_S segundos: las búsquedas siguientes fallan al instante (y degradan) en vez de esperar otra vez."""
         import httpx
 
         from .llm_router import PROVIDERS
         keys = PROVIDERS["nvidia"].api_keys
         if not keys:
             raise RuntimeError("falta NVIDIA_API_KEY para los embeddings o el reranker por API")
-        self._client = self._client or httpx.Client(timeout=60)
-        for attempt in range(8):
+        if time.monotonic() < self._down_until:
+            raise RuntimeError(f"la API está caída (circuito abierto): {url}")
+        self._client = self._client or httpx.Client(timeout=30)
+        waited, attempt = 0.0, 0
+        while True:
             try:
                 response = self._client.post(url, json=body, headers={"Authorization": f"Bearer {keys[attempt % len(keys)]}"})
             except httpx.HTTPError:
-                time.sleep(2 + attempt)
-                continue
-            if response.status_code == 200:
-                return response.json()
-            if response.status_code not in (429, 500, 502, 503, 504):
-                raise ApiRejected(f"la API respondió {response.status_code}: {response.text[:200]}")
-            time.sleep(2 + 2 * attempt)
-        raise RuntimeError(f"la API no respondió tras varios intentos: {url}")
+                pause = 2 + attempt
+            else:
+                if response.status_code == 200:
+                    return response.json()
+                if response.status_code not in (429, 500, 502, 503, 504):
+                    raise ApiRejected(f"la API respondió {response.status_code}: {response.text[:200]}")
+                pause = 2 + 2 * attempt
+            attempt += 1
+            if waited + pause > budget:
+                self._down_until = time.monotonic() + CIRCUIT_OPEN_S
+                raise RuntimeError(f"la API no respondió en {budget:.0f} s: {url}")
+            time.sleep(pause)
+            waited += pause
 
 
 class ApiEmbedder(_NvidiaApi):
@@ -139,7 +153,8 @@ class ApiEmbedder(_NvidiaApi):
         rechazado, que queda sin vector (None): un texto no puede dejar sin índice a todo el corpus."""
         try:
             data = self.post(EMBED_URL, {"model": self.name, "input": texts, "input_type": kind,
-                                         "encoding_format": "float", "truncate": "END"})["data"]
+                                         "encoding_format": "float", "truncate": "END"},
+                             budget=BUILD_BUDGET_S if kind == "passage" else QUERY_BUDGET_S)["data"]
         except ApiRejected:
             if len(texts) == 1:
                 return [None]
