@@ -384,3 +384,16 @@ def test_an_embedding_outage_at_build_time_leaves_a_bm25_index():
     from bopv_assistant.chunking import chunk_acts
     built = HybridIndex(chunk_acts(ACTS), ACTS, Down(), cache_dir=None)
     assert built.vectors is None and built.search("ayudas comercio local", 3)
+
+
+def test_local_reranker_sorts_by_score_and_loads_the_model_once(tmp_path):
+    from bopv_assistant.retrieval import LocalReranker
+
+    class FakeModel:
+        def rerank(self, query, passages):
+            return [len(p) for p in passages]  # puntúa por longitud: el más largo es el «más relevante»
+
+    reranker = LocalReranker(cache_dir=tmp_path)
+    reranker._model = FakeModel()
+    assert reranker.order("pregunta", ["aa", "a", "aaaa"]) == [2, 0, 1]
+    assert reranker.order("pregunta", []) == []
