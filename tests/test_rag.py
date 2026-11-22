@@ -397,3 +397,44 @@ def test_local_reranker_sorts_by_score_and_loads_the_model_once(tmp_path):
     reranker._model = FakeModel()
     assert reranker.order("pregunta", ["aa", "a", "aaaa"]) == [2, 0, 1]
     assert reranker.order("pregunta", []) == []
+
+
+def test_an_unresponsive_api_gives_up_within_the_budget_and_opens_the_circuit(monkeypatch):
+    from bopv_assistant import retrieval
+    from bopv_assistant.retrieval import ApiReranker
+    monkeypatch.setenv("NVIDIA_API_KEYS", "k")
+    sleeps, calls = [], []
+    monkeypatch.setattr(retrieval.time, "sleep", sleeps.append)
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(503)
+
+    reranker = ApiReranker(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    with pytest.raises(RuntimeError, match="no respondió"):
+        reranker.order("pregunta", ["a", "b"])
+    assert sum(sleeps) <= retrieval.QUERY_BUDGET_S  # antes: hasta 5 minutos de espera por búsqueda
+    seen = len(calls)
+    with pytest.raises(RuntimeError, match="circuito abierto"):
+        reranker.order("pregunta", ["a", "b"])
+    assert len(calls) == seen  # con el circuito abierto ni siquiera se llama a la API
+
+
+def test_the_circuit_closes_again_after_the_pause(monkeypatch):
+    from bopv_assistant import retrieval
+    from bopv_assistant.retrieval import ApiReranker
+    monkeypatch.setenv("NVIDIA_API_KEYS", "k")
+    monkeypatch.setattr(retrieval.time, "sleep", lambda s: None)
+    state = {"up": False}
+
+    def handler(request):
+        if state["up"]:
+            return httpx.Response(200, json={"rankings": [{"index": 1, "logit": 1.0}, {"index": 0, "logit": 0.0}]})
+        return httpx.Response(503)
+
+    reranker = ApiReranker(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    with pytest.raises(RuntimeError):
+        reranker.order("pregunta", ["a", "b"])
+    state["up"] = True
+    reranker._down_until = 0.0  # ha pasado la pausa
+    assert reranker.order("pregunta", ["a", "b"]) == [1, 0]
