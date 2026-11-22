@@ -22,6 +22,8 @@ EMBED_URL = "https://integrate.api.nvidia.com/v1/embeddings"
 RERANK_URL = "https://ai.api.nvidia.com/v1/retrieval/{model}/reranking"
 INDEX_DIR = Path("data/index")
 RERANK_DEPTH = 30  # cuántos candidatos lee el reranker
+LOCAL_RERANK_MODEL = "BAAI/bge-reranker-v2-m3-int8"  # 0,57 GB, Apache-2.0, multilingüe
+MODELS_DIR = Path("data/modelos")  # dónde se guardan los modelos locales (data/ no se sube a GitHub)
 RRF_K = 60
 
 
@@ -175,6 +177,28 @@ class ApiReranker(_NvidiaApi):
         body = {"model": self.name, "query": {"text": query}, "passages": [{"text": p} for p in passages], "truncate": "END"}
         ranked = [int(item["index"]) for item in self.post(url, body)["rankings"]]
         return ranked + [i for i in range(len(passages)) if i not in set(ranked)]
+
+
+class LocalReranker:
+    """Reranker que corre en la propia máquina (fastembed, ONNX): sin API, sin cupos y sin que nadie lo retire.
+    El modelo se descarga una vez a la carpeta MODELS_DIR (por defecto data/modelos, en el mismo disco que el proyecto)."""
+
+    def __init__(self, model: str = LOCAL_RERANK_MODEL, cache_dir: Path | None = None):
+        self.name = model
+        self.cache_dir = cache_dir or Path(os.environ.get("BOPV_MODELS_DIR", MODELS_DIR))
+        self._model = None
+        self._lock = threading.Lock()  # el modelo se carga una sola vez aunque lleguen varias búsquedas a la vez
+
+    def order(self, query: str, passages: list[str]) -> list[int]:
+        """Posiciones de `passages`, de la más a la menos relevante para la consulta."""
+        if not passages:
+            return []
+        with self._lock:
+            if self._model is None:
+                from fastembed.rerank.cross_encoder import TextCrossEncoder
+                self._model = TextCrossEncoder(self.name, cache_dir=str(self.cache_dir))
+        scores = list(self._model.rerank(query, passages))
+        return sorted(range(len(passages)), key=lambda i: -scores[i])
 
 
 class HybridIndex:

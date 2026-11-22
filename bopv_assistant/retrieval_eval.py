@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from .chunking import chunk_act
-from .retrieval import BM25, INDEX_DIR, RERANK_DEPTH, RRF_K, ApiEmbedder, ApiReranker, FastEmbedder, strip_accents
+from .retrieval import BM25, INDEX_DIR, RERANK_DEPTH, RRF_K, ApiEmbedder, ApiReranker, FastEmbedder, LocalReranker, strip_accents
 from .retrieval import tokenize as tokenize_es
 
 KS = (1, 5, 10, 20)
@@ -64,6 +64,8 @@ CONFIGS = {  # nombre -> ramas que se fusionan con RRF
     "palabra -> reranker": ["rerank:bm25:palabra"],
     "palabra + nemotron-1b -> reranker": ["rerank:bm25:palabra+dense:nemo1b"],
     "palabra + nemotron-8b -> reranker": ["rerank:bm25:palabra+dense:nemo8b"],
+    "palabra -> reranker local": ["rerankl:bm25:palabra"],  # «rerankl:» = el reranker que corre en la máquina
+    "palabra + nemotron-1b -> reranker local": ["rerankl:bm25:palabra+dense:nemo1b"],
 }
 
 
@@ -169,13 +171,13 @@ def main(argv: list[str] | None = None) -> int:
     branches: dict[str, np.ndarray] = {}
     timing: dict[str, float] = {}
     wanted = {b for members in CONFIGS.values() for b in members} - skip
-    for name in sorted(wanted, key=lambda b: (b.startswith("rerank:"), b)):  # las ramas con reranker van al final: necesitan las otras
+    for name in sorted(wanted, key=lambda b: (b.startswith("rerank"), b)):  # las ramas con reranker van al final: necesitan las otras
         started = time.monotonic()
         kind, key = name.split(":", 1)
-        if kind == "rerank":
+        if kind in ("rerank", "rerankl"):
             if any(member not in branches for member in key.split("+")):
                 continue
-            branches[name] = rerank_ranking(chunks, queries, [branches[member] for member in key.split("+")], ApiReranker())
+            branches[name] = rerank_ranking(chunks, queries, [branches[member] for member in key.split("+")], ApiReranker() if kind == "rerank" else LocalReranker())
         else:
             branches[name] = lexical_ranking(chunks, queries, TOKENIZERS[key]) if kind == "bm25" else dense_ranking(chunks, queries, key)
         timing[name] = time.monotonic() - started
