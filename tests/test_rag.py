@@ -438,3 +438,21 @@ def test_the_circuit_closes_again_after_the_pause(monkeypatch):
     state["up"] = True
     reranker._down_until = 0.0  # ha pasado la pausa
     assert reranker.order("pregunta", ["a", "b"]) == [1, 0]
+
+
+@pytest.mark.parametrize("value,expected", [(None, None), ("off", None), ("api", "ApiReranker"), ("local", "LocalReranker")])
+def test_default_index_picks_the_reranker_from_the_environment(monkeypatch, tmp_path, value, expected):
+    from bopv_assistant import answer as answer_module
+    (tmp_path / "x.es.jsonl").write_text("{}", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("BOPV_DATA_GLOB", "*.es.jsonl")
+    monkeypatch.setenv("BOPV_EMBEDDINGS", "off")
+    monkeypatch.setattr(answer_module, "_default_indexes", {})
+    if value is None:
+        monkeypatch.delenv("BOPV_RERANK", raising=False)
+    else:
+        monkeypatch.setenv("BOPV_RERANK", value)
+    seen = {}
+    monkeypatch.setattr(answer_module.HybridIndex, "build", classmethod(lambda cls, paths, embedder, reranker=None: seen.update(reranker=reranker)))
+    answer_module.default_index("es")
+    assert (type(seen["reranker"]).__name__ if seen["reranker"] else None) == expected
