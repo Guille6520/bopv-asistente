@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import trace
 from .llm_router import AllProvidersFailed, LLMRouter
-from .retrieval import ApiEmbedder, ApiReranker, FastEmbedder, HybridIndex, strip_accents
+from .retrieval import ApiEmbedder, ApiReranker, FastEmbedder, HybridIndex, LocalReranker, strip_accents
 
 ABSTAIN_TEXT = "No lo encuentro en las disposiciones del BOPV de las que dispongo."
 MIN_QUOTE_WORDS = 4
@@ -235,11 +235,13 @@ def default_index(lang: str = "es") -> HybridIndex:
             paths = sorted(Path(".").glob(glob))
             if not paths:
                 raise FileNotFoundError("No hay datos en data/raw; ejecuta primero bopv_assistant.ingest")
-            # por defecto BM25 + embeddings por API + reranker (decisión 29). BOPV_EMBEDDINGS=off deja solo BM25 (decisión 28) y
-            # «local» usa MiniLM en la propia máquina; BOPV_RERANK=off quita el reranker
+            # por defecto BM25 + embeddings por API (decisión 29). BOPV_EMBEDDINGS=off deja solo BM25 (decisión 28) y «local» usa
+            # MiniLM en la propia máquina. BOPV_RERANK elige el reranker: «off» (por defecto: el de la API de NVIDIA se retira el
+            # 16-nov-2026), «api» el de la API mientras exista, «local» el que corre en la máquina (más lento en CPU, decisión 35)
             mode = os.environ.get("BOPV_EMBEDDINGS", "api")
             embedder = ApiEmbedder() if mode == "api" else FastEmbedder() if mode in ("local", "on") else None
-            reranker = ApiReranker() if os.environ.get("BOPV_RERANK", "on") == "on" else None
+            rerank = os.environ.get("BOPV_RERANK", "off")
+            reranker = ApiReranker() if rerank in ("api", "on") else LocalReranker() if rerank == "local" else None
             _default_indexes[lang] = HybridIndex.build(paths, embedder, reranker=reranker)
         return _default_indexes[lang]
 
