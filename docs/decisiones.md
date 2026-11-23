@@ -11,7 +11,7 @@ Las decisiones están numeradas por orden cronológico y agrupadas por tema. Alg
 | Alcance | Solo el BOPV de Euskadi, en castellano y en euskera | 1, 30 |
 | Datos | API abierta de Open Data Euskadi; anexos en PDF opcionales | 2, 24 |
 | Chunking | Por artículos, hasta 1.200 caracteres | 3 |
-| Recuperación | BM25 propio + embeddings `nemotron-3.5-embed-1b` (por API), fusionados con RRF, y un reranker sobre los 30 primeros candidatos. Si la API falla, sigue con BM25 | 29, 31 (sustituyen a 4, 5 y 28) |
+| Recuperación | BM25 propio + embeddings `nemotron-3.5-embed-1b` (por API), fusionados con RRF. Reranker opcional (por API mientras exista, o local), apagado por defecto. Si la API falla, sigue con BM25, sin esperas largas | 29, 31, 35, 36 (sustituyen a 4, 5 y 28) |
 | Contexto | 14 fragmentos; 30 en una segunda pasada tras una abstención, con la pregunta reescrita | 6 |
 | Respuesta | JSON con citas literales verificadas por código, un reintento de reparación, razonamiento apagado salvo al reparar | 7, 9, 10 |
 | Revisor | Modelo grande aparte; si no está disponible, no se contesta. Misma familia que el generador | 11, 12 |
@@ -25,7 +25,7 @@ Las decisiones están numeradas por orden cronológico y agrupadas por tema. Alg
 1. **Un RAG que no inventa** (decisiones 3-14): chunking por artículos, citas literales que se comprueban con código, abstención como respuesta válida y un revisor aparte.
 2. **Medirlo sin engañarse** (17-19, 25-27): baterías con origen y validación, línea base de «abstenerse siempre» y un medidor que se audita.
 3. **Cuestionar la recuperación** (4, 5, 28, 29): se quitó la rama vectorial porque un modelo malo estorbaba, y se volvió a poner con un modelo moderno y un reranker cuando una prueba más dura mostró que BM25 solo se queda corto.
-4. **Ampliar y endurecer** (30-34): euskera, tolerancia a que falle la API, corrección honesta de la batería coloquial, otro generador probado y descartado, y una web con un solo tema.
+4. **Ampliar y endurecer** (30-36): euskera, tolerancia a que falle la API, corrección honesta de la batería coloquial, otro generador probado y descartado, y una web con un solo tema.
 
 ## Datos y alcance
 
@@ -61,8 +61,8 @@ Qué: el índice por defecto deja de usar la rama vectorial (MiniLM).
 Por qué: midiendo la disposición correcta entre los 10 primeros fragmentos con 144 consultas, BM25 solo acierta el 100 % (98,6 % con las consultas reescritas en lenguaje cotidiano), el híbrido 93,1 % (93,8 %) y MiniLM solo 84 % (81 %). De punta a punta: 50/50 en ambos y 89/104 frente a 88/104 en generalización. Además simplificaba el arranque y funcionaba en euskera.
 Límite que dejó anotado: las consultas se generaron a partir de los textos y comparten vocabulario con ellos; con preguntas muy alejadas del vocabulario oficial la rama vectorial podría aportar algo. La 29 es la comprobación de ese límite.
 
-**29. Recuperación híbrida con embeddings modernos y reranker.** *Vigente.*
-Qué: BM25 + embeddings `nvidia/nemotron-3.5-embed-1b` (por API) fusionados con RRF, y un reranker (`nvidia/llama-nemotron-rerank-vl-1b-v2`, por API) que reordena los 30 primeros candidatos. Un reranker lee la pregunta junto a cada fragmento candidato y puntúa lo bien que la responde: es más preciso que comparar vectores, pero demasiado lento para todo el corpus, así que solo ordena la lista corta. `BOPV_EMBEDDINGS=off` deja solo BM25, `BOPV_EMBEDDINGS=local` usa MiniLM y `BOPV_RERANK=off` quita el reranker.
+**29. Recuperación híbrida con embeddings modernos y reranker.** *Vigente, salvo el reranker por defecto (decisión 35).*
+Qué: BM25 + embeddings `nvidia/nemotron-3.5-embed-1b` (por API) fusionados con RRF, y un reranker (apagado por defecto desde la decisión 35) (`nvidia/llama-nemotron-rerank-vl-1b-v2`, por API) que reordena los 30 primeros candidatos. Un reranker lee la pregunta junto a cada fragmento candidato y puntúa lo bien que la responde: es más preciso que comparar vectores, pero demasiado lento para todo el corpus, así que solo ordena la lista corta. `BOPV_EMBEDDINGS=off` deja solo BM25, `BOPV_EMBEDDINGS=local` usa MiniLM y `BOPV_RERANK=off` quita el reranker.
 Por qué: se escribieron 200 preguntas muy coloquiales (`coloquial.jsonl`, 34 % de vocabulario compartido con la pregunta original) y BM25 solo bajó al 76,0 % entre los 10 primeros. Medido pieza a pieza (`data/eval/coloquial_recuperacion_v2.md`):
 
 | Configuración | recall@1 | recall@10 | MRR@10 |
@@ -81,7 +81,7 @@ Alternativas descartadas:
 - *nemotron-8b:* 1,5 puntos más de recall@10 (3 preguntas de 200, dentro del ruido) con vectores del doble de tamaño.
 - *Solo embeddings, sin BM25:* en castellano coloquial el denso solo iguala al híbrido con reranker, pero en euskera rinde peor que BM25 (90,3 % frente a 98,7 % entre los 10 primeros), y BM25 no depende de ninguna API.
 - *Reescribir siempre la consulta con el modelo antes de buscar:* no mejora (BM25 73,5 % frente a 76,0 %; con el híbrido y el reranker, 94,5 % frente a 95,5 %) y añade una llamada por pregunta. Se queda solo como segundo intento tras una abstención.
-- *Modelos locales (e5-large, bge-reranker):* inviables en una CPU para una demo.
+- *Modelos locales (e5-large, bge-reranker):* e5-large es inviable en una CPU; el reranker local se probó después (decisión 35).
 
 Lo que no mejora o empeora:
 - Con el vocabulario del boletín (144 consultas) el recall@10 queda en 99,3 % (antes 100 %: una pregunta) y el primer puesto sube del 90,3 % al 95,1 %.
@@ -96,6 +96,27 @@ Límite: las 200 preguntas las reescribió un modelo con la instrucción de alej
 Qué: si el reranker falla, se conserva el orden de la fusión; si fallan los embeddings de la pregunta, se busca solo con BM25; si la API rechaza un texto del corpus, ese texto queda con vector nulo y el resto se indexa; y si no responde al construir el índice, se sirve solo con BM25. Cada caso queda anotado en la traza (`degraded`).
 Por qué: los embeddings y el reranker son servicios gratuitos de NVIDIA que se retiran sin aviso (cinco de los modelos que probé ya no existían). Y al medir el euskera apareció el caso real: el filtro de contenido de la API rechazó (422) un texto del corpus y, como el índice se construye de una vez, esa petición dejó a todas las preguntas sin respuesta (0/112). Con el arreglo, 86/112.
 Límite: degradar a BM25 mantiene el servicio, pero no la calidad: con preguntas coloquiales, BM25 solo acierta el 76 % frente al 95,5 %. Los modelos son constantes en `retrieval.py`, cambiarlos es una línea.
+
+**35. Sin reranker por defecto: el de la API se retira y el local es demasiado lento.**
+Qué: `BOPV_RERANK` admite `off` (por defecto), `api` y `local`. La recuperación por defecto es BM25 + embeddings por API, sin reranker.
+Por qué: el endpoint del reranker de NVIDIA (`llama-nemotron-rerank-vl-1b-v2`) da `410 Gone` y su retirada figura para el 16-11-2026; con una clave que ya no lo sirve, cada búsqueda gastaba una petición para nada. Se descargó un reranker local (`BAAI/bge-reranker-v2-m3` cuantizado a int8, 0,57 GB, Apache-2.0, multilingüe, por `fastembed`) y se midió con las mismas 200 preguntas coloquiales (`data/eval/coloquial_recuperacion_v3_local.md`):
+
+| Configuración | recall@1 | recall@10 | De punta a punta |
+|---|---|---|---|
+| BM25 solo (decisión 28) | 56,5 % | 76,0 % | 120/200 |
+| BM25 + embeddings, sin reranker (**por defecto ahora**) | 69,0 % | 90,5 % | **146/200 (73 %)** |
+| BM25 + embeddings + reranker local | 78,5 % | 94,5 % | no medido |
+| BM25 + embeddings + reranker de la API (retirado) | 87,5 % | 95,5 % | 158/200 (79 %) |
+
+Lo que se pierde: 12 preguntas de 200 (6 puntos) frente a lo que daba el reranker de la API, y el primer puesto baja del 87,5 % al 69,0 %. Las abstenciones indebidas se quedan igual (28) y la cita correcta cuando responde baja del 96 % al 94 %: lo que el reranker aportaba era sobre todo poner la disposición correcta en primer lugar.
+Por qué no el local por defecto: en una CPU de portátil tardó unos 35 s por pregunta (7,8 s en una prueba suelta con 30 candidatos, 35 s de media en la tanda completa; pudo influir tener otros procesos en marcha). Para una demo en vivo es inviable. Queda como opción manual y como plan B documentado. Sube el primer puesto 9,5 puntos sobre no tener reranker y recupera casi todo lo de entre los 10 primeros (94,5 % frente a 95,5 %).
+Pendiente: probarlo con GPU (el otro equipo tiene una NVIDIA). Hace falta `fastembed-gpu` o `onnxruntime-gpu` con CUDA; si baja de 1 s por pregunta, el local podría ser el principal.
+Alternativas no tomadas: solo embeddings sin BM25 (84,5 % a la primera en coloquial, pero 75,7 % en euskera frente a 89,7 % de BM25: se descarta por el euskera) y usar el propio generador como reranker (no probado).
+
+**36. Esperas acotadas y circuito abierto ante una API caída.**
+Qué: las llamadas por API a embeddings y reranker esperan como máximo 10 s por búsqueda (120 s al construir el índice) y, si se agotan, se dejan de intentar durante 60 s; las búsquedas de ese intervalo degradan al instante (decisión 31).
+Por qué: la política anterior (8 reintentos con esperas crecientes) hacía que una caída costara entre 76 y 304 s por búsqueda, según se midió al diagnosticar las abstenciones. Para un usuario eso es peor que una respuesta con la recuperación degradada. Cubierto por pruebas (la espera no supera el presupuesto, el circuito se abre y se cierra).
+Límite: un fallo pasajero de unos segundos puede degradar alguna búsqueda que antes se habría salvado esperando.
 
 ## Respuesta y verificación
 
@@ -185,6 +206,7 @@ Alternativa: mantener dos (La Ventanilla y La Fábrica, la escena animada anteri
 
 ## Qué haría con más presupuesto
 
+- Probar el reranker local con GPU (decisión 35) y, si baja de 1 s por pregunta, hacerlo el principal.
 - Un generador de pago (las 28 abstenciones indebidas de la batería coloquial y las 13 del euskera son del generador), y un revisor de otra familia que el que responde.
 - Una batería de 30-50 preguntas escritas por personas, que es lo que le falta de credibilidad a la evaluación.
 - Resolver la competencia de los fragmentos de anexo en el contexto y activar los PDFs por defecto si las 50 originales no empeoran.

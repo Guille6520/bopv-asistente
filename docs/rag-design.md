@@ -141,6 +141,8 @@ De punta a punta, con la batería coloquial:
 | Cita la disposición correcta | 136 | 165 |
 | Cita correcta cuando responde | 94 % | 96 % |
 
+Cuando el reranker de la API se retiró (16-11-2026) se repitió sin él (`data/eval/coloquial_sinreranker.report.md`): **146/200 (73 %)**, 28 abstenciones indebidas (igual) y cita correcta cuando responde 94 % (162/172). Con el reranker local el recall@1 es 78,5 % y el recall@10 94,5 %, pero tarda unos 35 s por pregunta en CPU (decisión 35).
+
 En la batería larga `ampliacion.jsonl` (240 preguntas, redactadas sin forzar lo coloquial) el resultado es el mismo dentro del ruido: 152/200 con respuesta frente a 154/200, 12 abstenciones indebidas frente a 16, y una pregunta sin respuesta que ahora se contesta (39/40 frente a 40/40). 44 preguntas coloquiales pasan a acertarse y 6 dejan de acertarse. Tras la primera medición (137/200 y 110/200) se leyeron los fallos por «dato exigido» y se corrigieron 21 requisitos excesivos del generador, quitando lo que la pregunta no pedía o añadiendo una forma equivalente; las dos mediciones se reevaluaron con los mismos datos (`data/eval/coloquial.revision.md`: cada cambio con su motivo y los 7 casos que se dejaron como fallo). Quedan 42 fallos: 28 abstenciones del generador con la evidencia delante, 7 citas de una disposición hermana y 7 respuestas incompletas o erróneas. El cuello de botella ha pasado de la recuperación al generador. **Decisión 29: BM25 + embeddings por API + reranker por defecto**, con degradación a BM25 si la API falla.
 
 ## Respuesta y verificación (`answer.py`)
