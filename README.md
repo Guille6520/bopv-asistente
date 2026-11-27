@@ -1,5 +1,9 @@
 # BOPV Asistente
 
+[![Pruebas](https://github.com/Guille6520/bopv-asistente/actions/workflows/ci.yml/badge.svg)](https://github.com/Guille6520/bopv-asistente/actions/workflows/ci.yml) ![Python 3.11](https://img.shields.io/badge/python-3.11-blue) ![Licencia MIT](https://img.shields.io/badge/licencia-MIT-green)
+
+**Stack:** Python (FastAPI, numpy, httpx), BM25 propio + embeddings y reranker (NVIDIA NIM, fastembed/ONNX), router de LLM propio, web estática con Vite y PixiJS, GitHub Actions.
+
 Asistente de preguntas y respuestas sobre el **Boletín Oficial del País Vasco**. Cada respuesta cita la disposición de la que sale con un extracto copiado palabra por palabra, y **una comprobación por código** exige que ese extracto exista de verdad. Si el boletín no lo respalda, el asistente contesta «No lo encuentro». Funciona en castellano y en euskera, con datos públicos y modelos gratuitos, y cada paso deja una traza que una web reproduce como una oficina de funcionarios con sellos.
 
 ![La Ventanilla: cinco puestos con funcionarios, tubo neumático y sellos](web/docs/01-ventanilla-escritorio.png)
@@ -155,4 +159,10 @@ Las principales, con la alternativa descartada y la evidencia, en [docs/decision
 
 ## Datos, licencia y créditos
 
-Datos: API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open-data/) (BOPV, sin clave; castellano y euskera); otras APIs del portal en [docs/fuentes-de-datos.md](docs/fuentes-de-datos.md). Las tipografías y demás créditos de la web están en [web/CREDITS.md](web/CREDITS.md). Licencia del código: pendiente de decidir.
+Datos: API abierta de [Open Data Euskadi](https://opendata.euskadi.eus/apis/-/apis-open-data/) (BOPV, sin clave; castellano y euskera); otras APIs del portal en [docs/fuentes-de-datos.md](docs/fuentes-de-datos.md). Las tipografías y demás créditos de la web están en [web/CREDITS.md](web/CREDITS.md).
+
+- **Código:** licencia [MIT](LICENSE).
+- **Datos:** Boletín Oficial del País Vasco, vía Open Data Euskadi (Gobierno Vasco), licencia CC BY 4.0. Los fragmentos del boletín que aparecen en las baterías de evaluación y en la documentación son de esa fuente, no de este proyecto.
+- **Benchmark de recuperación en euskera:** [HiTZ/RAG_eu](https://huggingface.co/datasets/HiTZ/RAG_eu) (HiTZ, UPV/EHU), CC BY-SA 4.0. No se redistribuye: solo se publican las métricas.
+- **Modelos:** `paraphrase-multilingual-MiniLM-L12-v2` y `BAAI/bge-reranker-v2-m3` (Apache-2.0) mediante `fastembed` (Apache-2.0); modelos Nemotron usados a través de la API de NVIDIA bajo sus condiciones de prueba, sin redistribuir pesos.
+- **Preguntas de evaluación:** generadas con un modelo de lenguaje y verificadas por código; las 50 originales, revisadas a mano.
