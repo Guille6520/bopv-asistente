@@ -236,7 +236,7 @@ def default_index(lang: str = "es") -> HybridIndex:
             if not paths:
                 raise FileNotFoundError("No hay datos en data/raw; ejecuta primero bopv_assistant.ingest")
             # por defecto BM25 + embeddings por API (decisión 29). BOPV_EMBEDDINGS=off deja solo BM25 (decisión 28) y «local» usa
-            # MiniLM en la propia máquina. BOPV_RERANK elige el reranker: «off» (por defecto: el de la API de NVIDIA se retira el
+            # MiniLM en la propia máquina. BOPV_RERANK elige el reranker: «off» (por defecto: el de la API de NVIDIA se retiró el
             # 16-nov-2026), «api» el de la API mientras exista, «local» el que corre en la máquina (más lento en CPU, decisión 35)
             mode = os.environ.get("BOPV_EMBEDDINGS", "api")
             embedder = ApiEmbedder() if mode == "api" else FastEmbedder() if mode in ("local", "on") else None
