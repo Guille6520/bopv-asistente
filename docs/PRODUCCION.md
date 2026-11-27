@@ -4,7 +4,7 @@ Hoy BOPV Asistente es un **prototipo medido**: el núcleo está probado (84 prue
 
 ## Lo que ya está
 
-Núcleo RAG con citas verificadas, abstención medida, guardarraíles, API con límite diario y caché, trazas, web con dos temas, CI de pruebas, Dockerfile y guía de despliegue ([DEPLOY.md](DEPLOY.md)).
+Núcleo RAG con citas verificadas, abstención medida, guardarraíles, API con límite diario y caché, trazas, web con un solo tema (La Ventanilla), CI de pruebas, Dockerfile y guía de despliegue ([DEPLOY.md](DEPLOY.md)).
 
 ## Lo que bloquea una salida pública
 
