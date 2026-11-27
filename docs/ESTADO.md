@@ -54,7 +54,7 @@ La lista completa está en el README. Los más relevantes para retomar:
 
 ## Siguientes pasos razonables
 
-- **Recuperación híbrida** (decisiones 29, 35 y 36): BM25 + `nemotron-3.5-embed-1b` por la API gratuita de NVIDIA; si falla, sigue solo con BM25 y sin esperas largas. El reranker (`BOPV_RERANK=api|local`) está apagado por defecto: el de la API se retira el 16-11-2026 y el local tarda unos 35 s por pregunta en CPU. Batería coloquial: 120/200 con BM25, 146/200 sin reranker, 158/200 con el de la API.
+- **Recuperación híbrida** (decisiones 29, 35 y 36): BM25 + `nemotron-3.5-embed-1b` por la API gratuita de NVIDIA; si falla, sigue solo con BM25 y sin esperas largas. El reranker (`BOPV_RERANK=api|local`) está apagado por defecto: el de la API se retiró el 16-11-2026 y el local tarda unos 35 s por pregunta en CPU. Batería coloquial: 120/200 con BM25, 146/200 sin reranker, 158/200 con el de la API.
 - **El cuello de botella ya no es la recuperación:** en 56 de los 63 fallos que había antes de corregir los datos exigidos la disposición correcta estaba recuperada; quedan 42 fallos (28 abstenciones, 7 citas de otra disposición, 7 respuestas incompletas o erróneas). Probado `poolside/laguna-xs-2.1` como generador (101/200: peor) y el euskera de punta a punta con la recuperación nueva (86/112, sin cambio). Siguiente: un generador de pago, que hay que decidir con el propietario (proveedor y clave).
 - **Producción:** la guía por fases, con los bloqueos y el criterio para abrir, está en [PRODUCCION.md](PRODUCCION.md).
 - **Anexos en PDF:** limitar cuántos fragmentos de anexo entran en el contexto (o puntuarlos aparte) y repetir las 50; si no bajan, activar `data/raw_pdf` por defecto.

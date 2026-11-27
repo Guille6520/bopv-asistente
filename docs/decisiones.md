@@ -97,9 +97,9 @@ Qué: si el reranker falla, se conserva el orden de la fusión; si fallan los em
 Por qué: los embeddings y el reranker son servicios gratuitos de NVIDIA que se retiran sin aviso (cinco de los modelos que probé ya no existían). Y al medir el euskera apareció el caso real: el filtro de contenido de la API rechazó (422) un texto del corpus y, como el índice se construye de una vez, esa petición dejó a todas las preguntas sin respuesta (0/112). Con el arreglo, 86/112.
 Límite: degradar a BM25 mantiene el servicio, pero no la calidad: con preguntas coloquiales, BM25 solo acierta el 76 % frente al 95,5 %. Los modelos son constantes en `retrieval.py`, cambiarlos es una línea.
 
-**35. Sin reranker por defecto: el de la API se retira y el local es demasiado lento.**
+**35. Sin reranker por defecto: el de la API se retiró y el local es demasiado lento.**
 Qué: `BOPV_RERANK` admite `off` (por defecto), `api` y `local`. La recuperación por defecto es BM25 + embeddings por API, sin reranker.
-Por qué: el endpoint del reranker de NVIDIA (`llama-nemotron-rerank-vl-1b-v2`) da `410 Gone` y su retirada figura para el 16-11-2026; con una clave que ya no lo sirve, cada búsqueda gastaba una petición para nada. Se descargó un reranker local (`BAAI/bge-reranker-v2-m3` cuantizado a int8, 0,57 GB, Apache-2.0, multilingüe, por `fastembed`) y se midió con las mismas 200 preguntas coloquiales (`data/eval/coloquial_recuperacion_v3_local.md`):
+Por qué: el endpoint del reranker de NVIDIA (`llama-nemotron-rerank-vl-1b-v2`) da `410 Gone` y se retiró el 16-11-2026; con una clave que ya no lo sirve, cada búsqueda gastaba una petición para nada. Se descargó un reranker local (`BAAI/bge-reranker-v2-m3` cuantizado a int8, 0,57 GB, Apache-2.0, multilingüe, por `fastembed`) y se midió con las mismas 200 preguntas coloquiales (`data/eval/coloquial_recuperacion_v3_local.md`):
 
 | Configuración | recall@1 | recall@10 | De punta a punta |
 |---|---|---|---|
