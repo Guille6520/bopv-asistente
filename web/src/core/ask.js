@@ -1,5 +1,6 @@
-// "Pregunta al asistente": llama a VITE_API_URL (POST {question} -> {text, abstained, citations[]})
-// o cae a un modo demo claramente marcado. El límite diario es del lado cliente (cortesía) y
+// "Pregunta al asistente": llama a VITE_API_URL (POST {question} -> {text, abstained, citations[]}).
+// Sin API (la web publicada como estática) no inventa una respuesta: devuelve {demo: true} y la página
+// ofrece reproducir la ejecución grabada más parecida. El límite diario es del lado cliente (cortesía) y
 // el servidor debe imponer el suyo (responder 429).
 const API = import.meta.env.VITE_API_URL || '';
 // VITE_API_URL puede ser la raíz de la API (https://mi-api.example) o el endpoint completo (…/ask).
@@ -18,11 +19,18 @@ const bump = () => { const s = state(); s.used++; try { localStorage.setItem(KEY
 
 export const apiConfigured = () => Boolean(API);
 
-const DEMO = {
-  text: 'El plazo de presentación de solicitudes finaliza el 30 de noviembre de 2026, según la convocatoria publicada. Las solicitudes se tramitan por orden de entrada hasta agotar el crédito presupuestario.',
-  abstained: false,
-  citations: [{ act_id: '2026/09/3901', quote: 'El plazo de presentación de solicitudes será hasta el 30 de noviembre de 2026…' }],
-};
+const words = (s) => new Set(String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9]{4,}/g) ?? []);
+
+// Posición de la pregunta grabada que más palabras comparte con la del visitante (-1 si ninguna comparte).
+export function closestRun(question, runs) {
+  const q = words(question);
+  let best = -1, score = 0;
+  runs.forEach((r, i) => {
+    const s = [...words(r?.question ?? '')].filter((w) => q.has(w)).length;
+    if (s > score) { best = i; score = s; }
+  });
+  return best;
+}
 
 // Fuerza la forma {text, abstained, citations[{act_id, quote}]}: el servidor no es de fiar para el DOM.
 function shape(j) {
@@ -37,17 +45,17 @@ function shape(j) {
 
 export async function ask(question, lang = 'es') {
   if (!remaining()) return { error: 'Has alcanzado el límite diario. Vuelve mañana.' };
-  if (!API) {
-    await new Promise((r) => setTimeout(r, 700));
-    bump();
-    return { demo: true, ...DEMO };
-  }
+  if (!API) return { demo: true }; // sin API no se gasta cupo ni se finge una respuesta
   try {
     const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, lang }), signal: AbortSignal.timeout(30000) });
     if (r.status === 429 || r.status === 503) {
       // El servidor explica el motivo (límite del visitante, cupo global o modelos gratuitos saturados).
       const detail = (await r.json().catch(() => ({}))).detail;
       return { error: typeof detail === 'string' && detail ? detail : 'El servidor no puede responder ahora mismo. Vuelve más tarde.' };
+    }
+    if (r.status === 422) {
+      const detail = (await r.json().catch(() => ({}))).detail;
+      return { error: typeof detail === 'string' && detail ? detail : 'La pregunta no es válida: escribe al menos cinco caracteres.' };
     }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const out = shape(await r.json());
