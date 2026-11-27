@@ -456,3 +456,101 @@ def test_default_index_picks_the_reranker_from_the_environment(monkeypatch, tmp_
     monkeypatch.setattr(answer_module.HybridIndex, "build", classmethod(lambda cls, paths, embedder, reranker=None: seen.update(reranker=reranker)))
     answer_module.default_index("es")
     assert (type(seen["reranker"]).__name__ if seen["reranker"] else None) == expected
+
+
+def test_the_budget_counts_the_time_each_request_takes(monkeypatch):
+    from bopv_assistant import retrieval
+    from bopv_assistant.retrieval import ApiReranker, ApiUnavailable
+    monkeypatch.setenv("NVIDIA_API_KEYS", "k")
+    clock = {"now": 0.0}
+    monkeypatch.setattr(retrieval.time, "monotonic", lambda: clock["now"])
+    monkeypatch.setattr(retrieval.time, "sleep", lambda s: clock.update(now=clock["now"] + s))
+
+    def handler(request):
+        clock["now"] += 8  # cada petición tarda 8 s antes de fallar
+        return httpx.Response(503)
+
+    reranker = ApiReranker(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    with pytest.raises(ApiUnavailable):
+        reranker.order("pregunta", ["a", "b"])
+    assert clock["now"] <= retrieval.QUERY_BUDGET_S + 8  # antes: 8 s por intento más las pausas, sin tope real
+
+
+def test_a_revoked_key_tries_the_next_one_and_a_retired_model_opens_the_circuit(monkeypatch):
+    from bopv_assistant.retrieval import ApiReranker, ApiUnavailable
+    monkeypatch.setenv("NVIDIA_API_KEYS", "mala,buena")
+    seen = []
+
+    def handler(request):
+        key = request.headers["Authorization"].split()[-1]
+        seen.append(key)
+        if key == "mala":
+            return httpx.Response(401)
+        return httpx.Response(200, json={"rankings": [{"index": 0, "logit": 1.0}]})
+
+    reranker = ApiReranker(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert reranker.order("pregunta", ["a"]) == [0] and seen == ["mala", "buena"]
+
+    gone = ApiReranker(client=httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(410))))
+    with pytest.raises(ApiUnavailable, match="410"):
+        gone.order("pregunta", ["a"])
+    with pytest.raises(ApiUnavailable, match="circuito abierto"):
+        gone.order("pregunta", ["a"])
+
+
+def test_an_invalid_key_does_not_split_the_batch_text_by_text(monkeypatch):
+    from bopv_assistant.retrieval import ApiEmbedder, ApiUnavailable
+    monkeypatch.setenv("NVIDIA_API_KEYS", "k")
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(401)
+
+    embedder = ApiEmbedder(client=httpx.Client(transport=httpx.MockTransport(handler)), batch=8)
+    with pytest.raises(ApiUnavailable):
+        embedder.embed(["a", "b", "c", "d"])
+    assert len(calls) == 1  # antes: un 401 se trataba como texto rechazado y se partía el lote hasta llamar 2·N veces
+
+
+def test_vectors_with_rejected_texts_are_not_cached(tmp_path):
+    class HalfRejected:
+        name = "medio"
+        rejected = 0
+
+        def embed(self, texts):
+            self.rejected = 1
+            return np.ones((len(texts), 4), dtype=np.float32) / 2
+
+    from bopv_assistant.chunking import chunk_acts
+    HybridIndex(chunk_acts(ACTS), ACTS, HalfRejected(), cache_dir=tmp_path)
+    assert not list(tmp_path.glob("*.npy"))
+
+
+def test_a_reranker_that_breaks_or_invents_positions_never_breaks_the_search(index, tmp_path):
+    class Weird:
+        def order(self, query, passages):
+            return [99, 0, 0]  # una posición inventada y una repetida
+
+    class Broken:
+        def order(self, query, passages):
+            raise OSError("no se pudo descargar el modelo")
+
+    for reranker in (Weird(), Broken()):
+        index.reranker = reranker
+        hits = index.search("ayudas comercio local", 3)
+        assert hits and len({c.chunk_id for c, _ in hits}) == len(hits)
+
+
+def test_an_index_built_without_vectors_says_so_in_every_trace(tmp_path):
+    class Down:
+        name = "caido"
+
+        def embed(self, texts):
+            raise RuntimeError("la API no respondió")
+
+    from bopv_assistant.chunking import chunk_acts
+    built = HybridIndex(chunk_acts(ACTS), ACTS, Down(), cache_dir=None)
+    built.search("ayudas comercio local", 3, run_id="r1", trace_dir=tmp_path)
+    events = [json.loads(line) for f in tmp_path.glob("*.jsonl") for line in f.read_text(encoding="utf-8").splitlines()]
+    assert [e["degraded"] for e in events if e["kind"] == "retrieval"] == [["embeddings"]]
