@@ -24,21 +24,21 @@ jobs:
       # fastembed guarda el modelo en el directorio temporal por defecto, que no se cachea entre ejecuciones.
       FASTEMBED_CACHE_PATH: ${{ github.workspace }}/.fastembed_cache
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: web/package-lock.json
 
       - name: Caché del modelo de embeddings
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: .fastembed_cache
           key: embeddings-${{ hashFiles('bopv_assistant/retrieval.py') }}
@@ -63,7 +63,7 @@ jobs:
           node scripts/build-runs.mjs --max 100 --out public/data/runs.json
           npm run build
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: web/dist
 
