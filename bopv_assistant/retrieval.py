@@ -273,7 +273,8 @@ class HybridIndex:
         return vectors
 
     def search(self, query: str, top_k: int = 6, *, run_id: str | None = None,
-               trace_dir: Path | None = None) -> list[tuple[Chunk, float]]:
+               trace_dir: Path | None = None, degraded_out: list[str] | None = None) -> list[tuple[Chunk, float]]:
+        """`degraded_out`, si se pasa, recibe las piezas que han fallado en esta búsqueda (p. ej. para no cachear la respuesta)."""
         started = time.monotonic()
         pool = max(top_k * 5, 30)
         lexical = self.bm25.scores(tokenize(query))
@@ -300,6 +301,8 @@ class HybridIndex:
             except Exception:  # p. ej. el reranker local no puede descargar su modelo
                 degraded.append("reranker")
         hits = [(self.chunks[i], round(score, 5)) for i, score in ranked[:top_k]]
+        if degraded_out is not None:
+            degraded_out.extend(degraded)
         if run_id:
             trace.emit(run_id, "retriever", "retrieval", trace_dir, query=query, top_k=top_k, degraded=degraded,
                        latency_ms=int((time.monotonic() - started) * 1000),

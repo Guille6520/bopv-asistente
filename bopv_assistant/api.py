@@ -102,10 +102,13 @@ class Store:
             return None
         return row[1]
 
-    def put_cached(self, key: str, payload: str) -> None:
+    def put_cached(self, key: str, payload: str, ttl_hours: float = 24) -> None:
+        now = datetime.now(timezone.utc)
         with self._lock, self._db:
-            self._db.execute("INSERT OR REPLACE INTO cache VALUES (?, ?, ?)",
-                             (key, datetime.now(timezone.utc).isoformat(), payload))
+            self._db.execute("INSERT OR REPLACE INTO cache VALUES (?, ?, ?)", (key, now.isoformat(), payload))
+            # lo caducado y los contadores de días pasados se borran: las tablas no crecen sin límite
+            self._db.execute("DELETE FROM cache WHERE created < ?", ((now - timedelta(hours=ttl_hours)).isoformat(),))
+            self._db.execute("DELETE FROM usage WHERE day < ?", (now.strftime("%Y-%m-%d"),))
 
 
 def create_app(answer_fn: Callable | None = None, store: Store | None = None) -> FastAPI:
@@ -161,7 +164,8 @@ def create_app(answer_fn: Callable | None = None, store: Store | None = None) ->
 
         response = AskResponse(text=result.text, abstained=result.abstained, run_id=result.run_id or run_id,
                                citations=[CitationOut(act_id=c.act_id, quote=c.quote) for c in result.citations])
-        store.put_cached(key, response.model_dump_json())
+        if not getattr(result, "degraded", False):  # una respuesta en modo degradado no se sirve a otros durante un día
+            store.put_cached(key, response.model_dump_json(), ttl_hours)
         return response
 
     return app

@@ -110,3 +110,16 @@ def test_language_is_passed_on_and_cached_separately(tmp_path):
     assert client.post("/ask", json={**QUESTION, "lang": "eu"}).json()["cached"] is True
     assert seen == ["es", "eu"]
     assert client.post("/ask", json={**QUESTION, "lang": "fr"}).status_code == 422
+
+
+def test_a_degraded_answer_is_not_cached(tmp_path):
+    calls = []
+
+    def fake(question, run_id):
+        calls.append(1)
+        return AnswerResult("No lo encuentro.", True, [], run_id, degraded=True)
+
+    client = TestClient(create_app(answer_fn=fake, store=Store(tmp_path / "api.sqlite")))
+    for _ in range(2):
+        assert client.post("/ask", json={"question": "¿Qué plazo hay para presentar solicitudes?"}).json()["cached"] is False
+    assert len(calls) == 2  # la segunda vez se vuelve a intentar: la caída pudo ser pasajera

@@ -554,3 +554,27 @@ def test_an_index_built_without_vectors_says_so_in_every_trace(tmp_path):
     built.search("ayudas comercio local", 3, run_id="r1", trace_dir=tmp_path)
     events = [json.loads(line) for f in tmp_path.glob("*.jsonl") for line in f.read_text(encoding="utf-8").splitlines()]
     assert [e["degraded"] for e in events if e["kind"] == "retrieval"] == [["embeddings"]]
+
+
+def test_abstain_written_as_text_false_is_not_an_abstention(index, tmp_path, monkeypatch):
+    reply = json.dumps({"abstain": "false", "answer": "Cincuenta mil euros.",
+                        "citations": [{"act_id": ACT_B["id"], "quote": "beca de investigación a la Universidad del País Vasco por importe de 50.000 euros"}]})
+    result = answer("¿Qué beca de investigación se concede?", run_id="r1", index=index,
+                    router=make_router(tmp_path, reply, monkeypatch), trace_dir=tmp_path)
+    assert not result.abstained and not result.degraded
+
+
+def test_an_answer_found_without_embeddings_is_marked_degraded(tmp_path, monkeypatch):
+    class Down:
+        name = "caido"
+
+        def embed(self, texts):
+            raise RuntimeError("la API no respondió")
+
+    from bopv_assistant.chunking import chunk_acts
+    built = HybridIndex(chunk_acts(ACTS), ACTS, Down(), cache_dir=None)
+    reply = json.dumps({"abstain": False, "answer": "Cincuenta mil euros.",
+                        "citations": [{"act_id": ACT_B["id"], "quote": "beca de investigación a la Universidad del País Vasco por importe de 50.000 euros"}]})
+    result = answer("¿Qué beca de investigación se concede?", run_id="r1", index=built,
+                    router=make_router(tmp_path, reply, monkeypatch), trace_dir=tmp_path)
+    assert not result.abstained and result.degraded

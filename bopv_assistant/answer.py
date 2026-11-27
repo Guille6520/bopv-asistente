@@ -5,7 +5,7 @@ import re
 import threading
 import time
 import unicodedata
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from . import trace
@@ -73,6 +73,14 @@ class AnswerResult:
     abstained: bool
     citations: list[Citation] = field(default_factory=list)
     run_id: str = ""
+    degraded: bool = False  # alguna pieza falló (búsqueda sin embeddings, reintento sin modelo): no conviene cachearla
+
+
+def _says_yes(value) -> bool:
+    """El modelo a veces escribe los booleanos como texto: «"false"» no puede contar como verdadero."""
+    if isinstance(value, str):
+        return value.strip().lower() in ("true", "si", "sí", "yes", "1")
+    return bool(value)
 
 
 def normalize(text: str) -> str:
@@ -258,13 +266,17 @@ def answer(question: str, *, run_id: str | None = None, index: HybridIndex | Non
     if router is None:
         router = _default_router = _default_router or LLMRouter()
 
+    degraded: list[str] = []  # piezas que fallaron en esta respuesta
+
     def finish(result: AnswerResult) -> AnswerResult:
+        if degraded:
+            result = replace(result, degraded=True)
         trace.emit(run_id, "answerer", "answer", trace_dir, question=question, abstained=result.abstained,
                    citations=[c.act_id for c in result.citations], latency_ms=int((time.monotonic() - started) * 1000))
         return result
 
     abstention = AnswerResult(ABSTAIN_TEXT_EU if lang == "eu" else ABSTAIN_TEXT, True, [], run_id)
-    hits = index.search(question, top_k, run_id=run_id, trace_dir=trace_dir)
+    hits = index.search(question, top_k, run_id=run_id, trace_dir=trace_dir, degraded_out=degraded)
     if not hits:
         return finish(abstention)
 
@@ -282,12 +294,13 @@ def answer(question: str, *, run_id: str | None = None, index: HybridIndex | Non
                                         extra=THINKING if think else None, timeout=THINKING_TIMEOUT if think else None)
             except AllProvidersFailed:
                 if think:
+                    degraded.append("reintento")
                     return None  # el reintento con razonamiento no pudo ejecutarse: mejor abstenerse que dar error
                 raise
             data = parse_reply(reply.text)
             if not data:
                 problem = "Tu respuesta no era un objeto JSON válido. Devuelve únicamente el JSON indicado."
-            elif data.get("abstain") or not str(data.get("answer", "")).strip():
+            elif _says_yes(data.get("abstain")) or not str(data.get("answer", "")).strip():
                 return None
             else:
                 citations = data.get("citations")
@@ -323,7 +336,7 @@ def answer(question: str, *, run_id: str | None = None, index: HybridIndex | Non
         # disposiciones muy largas dejan la evidencia fuera de los primeros k.
         rewritten = rewrite_query(router, question, run_id, trace_dir, lang)
         wider = index.search(f"{question} {rewritten}" if rewritten != question else question, escalate_k,
-                             run_id=run_id, trace_dir=trace_dir)
+                             run_id=run_id, trace_dir=trace_dir, degraded_out=degraded)
         if len(wider) > len(hits) or rewritten != question:
             result = try_answer(wider)
     return finish(result or abstention)
