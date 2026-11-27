@@ -9,7 +9,7 @@ import './style.css';
 import './ventanilla.css';
 import { AGENTS, agentOf, estimateCost, loadRuns, metrics, pickRun } from './core/data.js';
 import { describe, ms, nf, pc, statusOf, usd, validAgent } from './core/semantics.js';
-import { ask, apiConfigured, remaining, DAILY_LIMIT } from './core/ask.js';
+import { ask, apiConfigured, closestRun, remaining, DAILY_LIMIT } from './core/ask.js';
 import { checkTheme } from './core/theme-contract.js';
 import { loadTheme, themeFromSearch } from './themes/index.js';
 
@@ -157,11 +157,11 @@ function renderDetail() {
 // --- pregunta al asistente ---
 const quota = $('#quota'), answerEl = $('#answer');
 const renderPunch = () => { const used = DAILY_LIMIT - remaining(); $('#punch').innerHTML = Array.from({ length: DAILY_LIMIT }, (_, i) => `<span class="hole ${i < used ? 'used' : ''}">${i + 1}</span>`).join(''); };
-const renderQuota = () => { renderPunch(); quota.textContent = `Preguntas restantes hoy: ${remaining()} de ${DAILY_LIMIT}.${apiConfigured() ? '' : ' (Sin API configurada: modo demo.)'}`; $('#ask-btn').disabled = !remaining(); };
+const renderQuota = () => { renderPunch(); quota.textContent = apiConfigured() ? `Preguntas restantes hoy: ${remaining()} de ${DAILY_LIMIT}.` : 'Esta versión publicada no tiene el asistente en vivo: se reproducen ejecuciones reales grabadas.'; $('#ask-btn').disabled = !remaining(); };
 renderQuota();
 $('#privacy').textContent = apiConfigured()
   ? 'Privacidad: tu pregunta se envía al servidor del asistente y de allí a un modelo de lenguaje externo. No escribas datos personales.'
-  : 'Modo demo: la pregunta no sale de tu navegador.';
+  : 'La pregunta no sale de tu navegador.';
 const LANG_TEXT = {
   es: { label: 'Una pregunta sobre el BOPV, en castellano. Si no consta en el boletín, lo dirá.', placeholder: '¿Cuándo termina el plazo de las ayudas a la contratación?' },
   eu: { label: 'EHAAri buruzko galdera bat, euskaraz. Egunkarian ez badago, esango du.', placeholder: 'Noiz amaitzen da kontratazio-laguntzen eskaera-epea?' },
@@ -176,10 +176,18 @@ $('#ask-form').addEventListener('submit', async (e) => {
   try {
     const r = await ask(q, $('#lang').value);
     if (r.error) answerEl.innerHTML = `<p class="err">${esc(r.error)}</p>`;
-    else {
+    else if (r.demo) {
+      const i = closestRun(q, runs);
+      answerEl.innerHTML = `<p class="demo"><span class="stamp stamp-demo">Sin API</span> <b>El asistente en vivo no está activo en esta versión publicada.</b> No se inventa una respuesta.</p>
+        ${i >= 0 ? `<p>La ejecución real grabada más parecida es: <q>${esc(runs[i].question)}</q></p><p><button type="button" class="key" id="play-closest">Reproducirla en la ventanilla</button></p>` : '<p>Elige una de las ejecuciones reales grabadas en el selector de la escena.</p>'}`;
+      $('#play-closest')?.addEventListener('click', () => {
+        sel.value = String(i);
+        sel.dispatchEvent(new Event('change'));
+        $('#canvas-wrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    } else {
       const cites = r.citations.map((c) => `<li class="ficha"><span class="pin" aria-hidden="true"></span><code>${esc(c.act_id)}</code>${c.quote ? `<q>${esc(c.quote)}</q>` : ''}</li>`).join('');
-      answerEl.innerHTML = `${r.demo ? '<p class="demo"><span class="stamp stamp-demo">Ejemplo</span> <b>Respuesta de demostración.</b> No procede del asistente real ni responde a tu pregunta; sirve para mostrar el formato.</p>' : ''}
-        ${r.abstained ? `<div class="stamp stamp-null" role="img" aria-label="${esc(copy.abstain.label)}">${copy.abstain.lines.map(esc).join('<br>')}</div>` : ''}
+      answerEl.innerHTML = `${r.abstained ? `<div class="stamp stamp-null" role="img" aria-label="${esc(copy.abstain.label)}">${copy.abstain.lines.map(esc).join('<br>')}</div>` : ''}
         <blockquote>${esc(r.text)}</blockquote>
         ${cites ? `<p class="cites-h">Fichas citadas</p><ul class="cites">${cites}</ul>` : ''}`;
     }
