@@ -99,7 +99,13 @@ class FastEmbedder:
 
 
 class ApiRejected(RuntimeError):
-    """La API rechazó la petición (p. ej. 422 por el filtro de contenido): reintentar no sirve."""
+    """La API rechazó el contenido de la petición (400/413/422, p. ej. el filtro de contenido): reintentar no sirve,
+    pero otro texto sí puede pasar."""
+
+
+class ApiUnavailable(RuntimeError):
+    """La API no sirve a nadie (clave inválida, modelo retirado, sin respuesta): no tiene sentido partir el lote ni
+    reintentar; se abre el circuito."""
 
 
 class _NvidiaApi:
@@ -110,35 +116,49 @@ class _NvidiaApi:
         self._down_until = 0.0  # circuito abierto: hasta este instante no se vuelve a llamar a la API
 
     def post(self, url: str, body: dict, budget: float = QUERY_BUDGET_S) -> dict:
-        """`budget` son los segundos máximos esperando entre reintentos. Si se agota, el circuito se abre
-        CIRCUIT_OPEN_S segundos: las búsquedas siguientes fallan al instante (y degradan) en vez de esperar otra vez."""
+        """`budget` es el tiempo máximo de la llamada, contando lo que tarda cada petición y las pausas entre reintentos.
+        Si se agota, o la API no sirve a nadie (clave inválida, modelo retirado), el circuito se abre CIRCUIT_OPEN_S
+        segundos: las búsquedas siguientes fallan al instante (y degradan) en vez de esperar otra vez."""
         import httpx
 
         from .llm_router import PROVIDERS
         keys = PROVIDERS["nvidia"].api_keys
         if not keys:
-            raise RuntimeError("falta NVIDIA_API_KEY para los embeddings o el reranker por API")
+            raise ApiUnavailable("falta NVIDIA_API_KEY para los embeddings o el reranker por API")
         if time.monotonic() < self._down_until:
-            raise RuntimeError(f"la API está caída (circuito abierto): {url}")
+            raise ApiUnavailable(f"la API está caída (circuito abierto): {url}")
         self._client = self._client or httpx.Client(timeout=30)
-        waited, attempt = 0.0, 0
+        spent, attempt, bad_keys = 0.0, 0, set()
         while True:
+            key = keys[attempt % len(keys)]
+            sent = time.monotonic()
             try:
-                response = self._client.post(url, json=body, headers={"Authorization": f"Bearer {keys[attempt % len(keys)]}"})
+                response = self._client.post(url, json=body, headers={"Authorization": f"Bearer {key}"},
+                                             timeout=max(1.0, min(30.0, budget - spent)))
             except httpx.HTTPError:
-                pause = 2 + attempt
-            else:
-                if response.status_code == 200:
+                response, pause = None, 2 + attempt
+            spent += time.monotonic() - sent
+            if response is not None:
+                status = response.status_code
+                if status == 200:
                     return response.json()
-                if response.status_code not in (429, 500, 502, 503, 504):
-                    raise ApiRejected(f"la API respondió {response.status_code}: {response.text[:200]}")
+                if status in (400, 413, 422):
+                    raise ApiRejected(f"la API rechazó la petición ({status}): {response.text[:200]}")
+                if status in (401, 403):  # esta clave no vale: se prueba la siguiente, sin esperar
+                    bad_keys.add(key)
+                    if len(bad_keys) < len(set(keys)):
+                        attempt += 1
+                        continue
+                if status not in (429, 500, 502, 503, 504):  # 401/403 con todas las claves, 404/410 (modelo retirado)...
+                    self._down_until = time.monotonic() + CIRCUIT_OPEN_S
+                    raise ApiUnavailable(f"la API respondió {status}: {response.text[:200]}")
                 pause = 2 + 2 * attempt
             attempt += 1
-            if waited + pause > budget:
+            if spent + pause > budget:
                 self._down_until = time.monotonic() + CIRCUIT_OPEN_S
-                raise RuntimeError(f"la API no respondió en {budget:.0f} s: {url}")
+                raise ApiUnavailable(f"la API no respondió en {budget:.0f} s: {url}")
             time.sleep(pause)
-            waited += pause
+            spent += pause
 
 
 class ApiEmbedder(_NvidiaApi):
@@ -147,8 +167,9 @@ class ApiEmbedder(_NvidiaApi):
     def __init__(self, model: str = API_EMBED_MODEL, client=None, batch: int = 48):
         super().__init__(client)
         self.name, self.batch = model, batch
+        self.rejected = 0  # textos que la API rechazó en el último `embed` (quedan con vector nulo)
 
-    def _rows(self, texts: list[str], kind: str) -> list:
+    def _rows(self, texts: list[str], kind: str) -> list[list[float] | None]:
         """Vectores de un lote. Si la API rechaza el lote (filtro de contenido), lo parte por la mitad hasta aislar el texto
         rechazado, que queda sin vector (None): un texto no puede dejar sin índice a todo el corpus."""
         try:
@@ -163,9 +184,10 @@ class ApiEmbedder(_NvidiaApi):
         return [item["embedding"] for item in sorted(data, key=lambda item: item["index"])]
 
     def embed(self, texts: list[str], kind: str = "passage") -> np.ndarray:
-        rows: list = []
+        rows: list[list[float] | None] = []
         for start in range(0, len(texts), self.batch):
             rows += self._rows(texts[start:start + self.batch], kind)
+        self.rejected = sum(row is None for row in rows)
         known = next((row for row in rows if row is not None), None)
         if known is None:
             raise ApiRejected("la API rechazó todos los textos")
@@ -190,7 +212,8 @@ class ApiReranker(_NvidiaApi):
             return []
         url = RERANK_URL.format(model=self.name.replace(".", "_"))
         body = {"model": self.name, "query": {"text": query}, "passages": [{"text": p} for p in passages], "truncate": "END"}
-        ranked = [int(item["index"]) for item in self.post(url, body)["rankings"]]
+        ranked = list(dict.fromkeys(int(item["index"]) for item in self.post(url, body)["rankings"]))
+        ranked = [i for i in ranked if 0 <= i < len(passages)]  # sin repetidos ni posiciones inventadas
         return ranked + [i for i in range(len(passages)) if i not in set(ranked)]
 
 
@@ -225,6 +248,7 @@ class HybridIndex:
             self.vectors = self._load_vectors(cache_dir) if embedder and chunks else None
         except RuntimeError:  # la API de embeddings no responde al construir el índice: se sirve solo con BM25 en vez de caerse
             self.vectors = None
+        self.lost_vectors = embedder is not None and bool(chunks) and self.vectors is None  # se anota en cada traza
 
     @classmethod
     def build(cls, paths: list[Path], embedder: Embedder | None = None, cache_dir: Path | None = INDEX_DIR, reranker=None):
@@ -240,7 +264,7 @@ class HybridIndex:
         if cache and cache.exists():
             return np.load(cache)
         vectors = self.embedder.embed([c.index_text for c in self.chunks])
-        if cache:
+        if cache and not getattr(self.embedder, "rejected", 0):  # con textos rechazados no se guarda: el rechazo puede ser puntual
             cache.parent.mkdir(parents=True, exist_ok=True)
             temp = cache.with_suffix(".tmp")  # escritura atómica: otro proceso nunca lee un .npy a medias
             with temp.open("wb") as handle:
@@ -254,13 +278,13 @@ class HybridIndex:
         pool = max(top_k * 5, 30)
         lexical = self.bm25.scores(tokenize(query))
         rankings = [[i for i in np.argsort(-lexical)[:pool] if lexical[i] > 0]]
-        degraded = []  # piezas por API que han fallado: la búsqueda sigue sin ellas en vez de dar error
+        degraded = ["embeddings"] if self.lost_vectors else []  # piezas que han fallado: la búsqueda sigue sin ellas
         if self.vectors is not None:
             try:
                 embed_query = getattr(self.embedder, "embed_query", None)  # los modelos por API distinguen consulta de pasaje
                 sims = self.vectors @ (embed_query(query) if embed_query else self.embedder.embed([query])[0])
                 rankings.append(list(np.argsort(-sims)[:pool]))
-            except RuntimeError:
+            except Exception:  # cualquier fallo de la pieza opcional degrada; BM25 sigue
                 degraded.append("embeddings")
         fused: Counter = Counter()
         for ranking in rankings:
@@ -270,8 +294,10 @@ class HybridIndex:
         if self.reranker and ranked:
             try:
                 order = self.reranker.order(query, [self.chunks[i].index_text for i, _ in ranked[:RERANK_DEPTH]])
-                ranked = [ranked[i] for i in order] + ranked[RERANK_DEPTH:]
-            except RuntimeError:
+                head = ranked[:RERANK_DEPTH]
+                order = [i for i in dict.fromkeys(order) if 0 <= i < len(head)]
+                ranked = [head[i] for i in order] + [c for i, c in enumerate(head) if i not in set(order)] + ranked[RERANK_DEPTH:]
+            except Exception:  # p. ej. el reranker local no puede descargar su modelo
                 degraded.append("reranker")
         hits = [(self.chunks[i], round(score, 5)) for i, score in ranked[:top_k]]
         if run_id:
