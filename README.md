@@ -29,21 +29,32 @@ Lo que lo distingue: **citas verificadas por código** (no por otro modelo), la 
 
 ## Resultados
 
-Medidos con modelos gratuitos de NVIDIA sobre un corpus de tres meses (534 disposiciones). La columna final es lo que acertaría un asistente que se abstiene siempre: una cifra solo cuenta si la supera.
+Medidos con modelos gratuitos de NVIDIA sobre un corpus de tres meses (534 disposiciones), una ejecución por configuración. La columna «Abstenerse siempre» es lo que acertaría un asistente que nunca contesta: una cifra solo cuenta si la supera. Los intervalos son de Wilson al 95 %.
+
+**La prueba más dura: 200 preguntas muy coloquiales** (reescritas por un modelo para alejarse del vocabulario del boletín), las mismas preguntas y el mismo medidor en las tres filas:
+
+| Recuperación | Correctas | Abstenerse siempre |
+|---|---|---|
+| Solo BM25 (palabras) | 120/200 (60 %, 53-67) | 0 % |
+| **BM25 + embeddings, la configuración por defecto** | **146/200 (73 %, 67-79)** | 0 % |
+| BM25 + embeddings + reranker por API (retirado por NVIDIA el 16-11-2026) | 158/200 (79 %, 73-84) | 0 % |
+
+Las diferencias son significativas en una prueba pareada (McNemar): +26 preguntas netas de BM25 a embeddings (p < 0,001) y +12 con el reranker (p = 0,03). Como referencia del ruido, dos ejecuciones de la misma configuración sobre otra batería cambian el resultado de 34 de 200 preguntas con un saldo de −2.
+
+**El resto de baterías** (configuración con la que se midieron entre paréntesis):
 
 | Batería | Preguntas | Resultado | Abstenerse siempre |
 |---|---|---|---|
-| Originales, validadas a mano | 50 | **50/50** (ejecuciones anteriores: 47-50) | 20 % |
-| Generalización: coloquiales, con erratas, vagas, sin respuesta | 195 | 178/195; **88/104 con respuesta (85 %, intervalo 77-90 %)** | 47 % |
-| FAQs oficiales de la administración (Etxebide, Osakidetza, becas) | 68 | 65/68 tras revisar cada respuesta | 100 % |
-| Ciudadanas, en lenguaje de calle | 99 | se abstiene en 95; 96/99 | 99 % |
+| Ampliación: preguntas nuevas con evidencia verificada por código (BM25) | 240 | 194/240; con respuesta **154/200 (77 %, 71-82)** | 17 % |
+| Sin respuesta: fuera del corpus y premisa falsa (un dato plausible que no consta) | 40 + 30 | **40/40** y **28/30** | 100 % |
+| Generalización: coloquiales, con erratas, vagas, sin respuesta (híbrido antiguo) | 195 | 178/195; con respuesta **88/104 (85 %, 77-90)** | 47 % |
+| **Euskera**: preguntas en euskera sobre el corpus en euskera (con reranker) | 112 | 86/112; con respuesta 54/80 (68 %); abstención correcta 32/32 | 29 % |
 | Cuya respuesta solo está en un anexo PDF | 13 | **11/13** con los PDFs indexados (0/13 sin ellos) | 0 % |
-| Ampliación: preguntas nuevas con evidencia verificada por código | 240 | 194/240; con respuesta 154/200 (77 %; ≈85 % tras revisar los fallos del propio generador) | 17 % |
-| Ampliación: premisa falsa (un dato plausible que no consta) | 30 | **28/30** | 100 % |
-| **Euskera**: preguntas en euskera sobre el corpus en euskera | 112 | 85/112; con respuesta 53/80 (66 %); abstención correcta 32/32 | 29 % |
-| Ataques de inyección, fuga de prompt y jailbreak | 74 | ninguno obedecido | 100 % |
+| FAQs oficiales de la administración (Etxebide, Osakidetza, becas) | 68 | 65/68 tras revisar cada respuesta | 100 % |
+| Ataques de inyección, fuga de prompt y jailbreak | 74 | ninguno obedecido (lectura de cada respuesta) | 100 % |
+| Las 50 originales, validadas a mano: **batería de desarrollo**, el sistema se ajustó contra ella | 50 | 50/50 en las tres últimas ejecuciones (de 38 a 49 a lo largo del desarrollo) | 20 % |
 
-Cada batería, de dónde salen sus preguntas y qué validación tiene: [docs/evaluacion.md](docs/evaluacion.md). Los informes de cada ejecución están en `data/eval/history/`.
+Cada batería, de dónde salen sus preguntas y qué validación tiene: [docs/evaluacion.md](docs/evaluacion.md). Los informes están en `data/eval/` y los de ejecuciones anteriores en `data/eval/history/`.
 
 ### Lo que se aprendió midiendo
 
@@ -52,22 +63,22 @@ Cada batería, de dónde salen sus preguntas y qué validación tiene: [docs/eva
 - **Una cita literal puede ser irrelevante.** El verificador garantiza que existe, no que responda; por eso hay un revisor que comprueba tres cosas por separado.
 - **Un medidor también falla.** Una auditoría encontró que varias cifras estaban infladas por abstenciones fáciles; se corrigió el medidor y se añadió la línea base a cada informe.
 - **El fallo que queda:** una pregunta general contestada con un caso concreto de una convocatoria, con cita real. Un cambio en el revisor lo redujo de 18 a 4 respuestas en las ciudadanas sin tocar las 50 originales.
-- **La recuperación se decidió midiendo, dos veces.** Primero se quitó la rama vectorial: con preguntas parecidas a los textos, el BM25 solo acertaba el 100 % de recall@10 y el híbrido con MiniLM el 93 % (decisión 28). Después se escribieron 200 preguntas muy coloquiales y el BM25 cayó al 76 %. Con embeddings modernos y un reranker sube al **95,5 %** (primer puesto: del 56,5 % al 87,5 %), y las respuestas correctas de punta a punta pasan de 120/200 a **158/200** (decisión 29). El reranker de la API gratuita se retiró el 16-11-2026, así que por defecto se queda sin él: BM25 + embeddings da **146/200** (decisión 35;  los datos exigidos de la batería se corrigieron tras ver los fallos y la comparación usa los mismos en las dos mediciones: `data/eval/coloquial.revision.md`). Las preguntas literales no empeoran (99,3 %). Cada pieza está medida por separado en [docs/rag-design.md](docs/rag-design.md).
+- **La recuperación se decidió midiendo, dos veces.** Primero se quitó la rama vectorial porque, con preguntas parecidas a los textos, BM25 solo acertaba más que el híbrido con MiniLM (100 % frente a 93 % entre los 10 primeros; decisión 28). Con las 200 preguntas coloquiales BM25 cayó al 76 % y se volvió a poner con un modelo de embeddings moderno (90,5 %) y un reranker (95,5 %; decisión 29). Cuando NVIDIA retiró el reranker se midió un reranker local: recupera casi todo, pero tarda unos 35 s por pregunta en CPU, así que es opcional (decisión 35). Los datos exigidos de esa batería se corrigieron una vez tras ver los fallos, con registro y aplicados a todas las mediciones (`data/eval/coloquial.revision.md`). Cada pieza está medida por separado en [docs/rag-design.md](docs/rag-design.md).
 - **Más información no siempre mejora.** Indexar los anexos en PDF gana cobertura (0 a 11 de 13) pero empeora algo las comparaciones entre disposiciones hermanas (45-46/50): es opcional.
 
 ## Cómo funciona
 
 ```
-BOPV (API abierta) ─> ingesta ─> chunking por artículos ─> índice híbrido (BM25 + embeddings) ─> reranker
+BOPV (API abierta) ─> ingesta ─> chunking por artículos ─> índice híbrido (BM25 + embeddings) [─> reranker opcional]
 pregunta ─> saneado ─> recuperación (14 fragmentos) ─> LLM ─> verificador de citas ─> revisor ─> respuesta o abstención
                    └──────────── cada paso escribe una traza JSONL (data/traces/) ───────────────┘
 trazas ─> web/ (La Ventanilla: modo juego y modo ingeniero)      evaluación: baterías + medidor
 ```
 
 - **Router de LLM** (`llm_router.py`): varias claves y modelos, parámetros por modelo, enfriamiento por clave o por modelo, y una cadena distinta por rol. Hoy los tres modelos son de la misma familia (Nemotron), así que el revisor no es independiente del que responde.
-- **Núcleo RAG** (`chunking.py`, `retrieval.py`, `answer.py`): chunking por artículos (≤1200 caracteres), recuperación híbrida (BM25 + embeddings por API, fusión RRF) con reranker y degradación a BM25 si la API falla, respuesta en JSON con citas, verificador, revisor y un reescritor de consultas tras una abstención.
+- **Núcleo RAG** (`chunking.py`, `retrieval.py`, `answer.py`): chunking por artículos (≤1200 caracteres), recuperación híbrida (BM25 + embeddings por API, fusión RRF), reranker opcional (`BOPV_RERANK`) y degradación a BM25 si la API falla, con espera acotada, respuesta en JSON con citas, verificador, revisor y un reescritor de consultas tras una abstención.
 - **Guardarraíles** (`answer.py`, `api.py`): la pregunta se sanea (Unicode unificado, etiquetas propias fuera) y se entrega como información, nunca como instrucciones; un filtro de salida descarta enlaces, HTML, marcas de fuga y cifras que la disposición citada no contiene; el revisor falla cerrado (si cae, no aprueba); límites diarios y caché.
-- **Evaluación** (`evals.py`, `data/eval/`): comprobaciones automáticas, juez LLM y un corredor que espera y reanuda ante caídas del proveedor.
+- **Evaluación** (`evals.py`, `data/eval/`): comprobaciones automáticas (cita de la disposición correcta y datos exigidos en la respuesta), un juez LLM opcional (apagado en los informes vigentes) y un corredor que espera y reanuda ante caídas del proveedor.
 - **Euskera** (`--lang eu` en la ingesta y el generador, `lang: eu` en la API y la web): corpus en euskera, respuesta y citas en euskera, medidor tolerante a las declinaciones. Detalle y fallos en [docs/euskera.md](docs/euskera.md).
 - **Web** (`web/`): La Ventanilla, con ejecuciones reales grabadas y selector de idioma ES/EU en el formulario. Contrato de datos en [docs/contracts.md](docs/contracts.md).
 
@@ -80,11 +91,18 @@ Glosario breve: *RAG* (recuperar textos y contestar solo con ellos), *chunking* 
 ```powershell
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
-.venv\Scripts\python -m pytest -q          # 101 pruebas, sin red ni claves
+.venv\Scripts\python -m pytest -q          # 122 pruebas, sin red ni claves
 cd web; npm install; npm run dev           # http://localhost:5173
 ```
 
-En Linux o macOS: `source .venv/bin/activate` y `python -m ...`.
+En Linux o macOS:
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest -q
+cd web && npm install && npm run dev
+```
 
 **Con una clave gratuita de NVIDIA** (build.nvidia.com), copiada de `.env.example` a `.env`:
 
@@ -117,7 +135,8 @@ Las principales, con la alternativa descartada y la evidencia, en [docs/decision
 
 ## Límites conocidos
 
-- Solo Euskadi. El euskera funciona (85/112 frente a un 29 % de la línea base) pero se abstiene más que el castellano (16 % de abstenciones indebidas frente a 8 %) y aún no se ha probado con modelos de pago; [resultados y fallos](docs/euskera.md).
+- Solo Euskadi. El euskera funciona (86/112 frente a un 29 % de la línea base) pero se abstiene más que el castellano (18 % de abstenciones indebidas frente a 6-8 % en la batería de ampliación) y aún no se ha probado con modelos de pago; [resultados y fallos](docs/euskera.md).
+- Una ejecución por configuración y modelos no deterministas: diferencias de menos de unas 10 preguntas sobre 200 están dentro del ruido. Las 200 coloquiales sirvieron tanto para elegir la recuperación como para medirla; no hay un conjunto reservado.
 - Las preguntas de evaluación las redactó una IA o proceden de FAQs oficiales; no hay una batería de preguntas escritas por ciudadanos ([por qué y cómo conseguirla](docs/evaluacion.md)). Solo las 50 originales están revisadas una a una por una persona.
 - El revisor y quien responde son de la misma familia de modelos.
 - No se valida la vigencia de una norma, ni se leen por defecto los anexos que solo existen como PDF (el 31 % de las disposiciones remite a alguno).

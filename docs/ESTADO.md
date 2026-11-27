@@ -8,7 +8,7 @@ Qué hay montado, cómo probarlo en 10 minutos, qué depende del propietario y q
 |---|---|---|
 | Ingesta del BOPV (castellano y euskera, `--lang eu`) | Hecha | `bopv_assistant/ingest.py` |
 | Router de LLM (varias claves y modelos de NVIDIA, sin razonamiento) | Hecho y probado con claves reales | `bopv_assistant/llm_router.py`, `.env` |
-| Núcleo RAG: chunking, recuperación híbrida (BM25 + embeddings por API) con reranker, respuesta con citas, revisor, reescritor | Hecho | `answer.py`, `retrieval.py`, `chunking.py` |
+| Núcleo RAG: chunking, recuperación híbrida (BM25 + embeddings por API) con reranker opcional, respuesta con citas, revisor, reescritor | Hecho | `answer.py`, `retrieval.py`, `chunking.py` |
 | Evaluación con siete baterías y línea base de «abstenerse siempre» | Hecha; revisor ampliado contra preguntas generales | `data/eval/`, [evaluacion.md](evaluacion.md) |
 | API en vivo con límite diario y caché | Hecha y probada en local | `bopv_assistant/api.py` |
 | Anexos en PDF | Implementado y opcional (ver `rag-design.md`) | `bopv_assistant/pdfs.py` |
@@ -22,7 +22,7 @@ Qué hay montado, cómo probarlo en 10 minutos, qué depende del propietario y q
 Desde la raíz del repositorio (PowerShell):
 
 ```powershell
-.venv\Scripts\python -m pytest -q                                  # 101 pruebas, sin red ni claves
+.venv\Scripts\python -m pytest -q                                  # 122 pruebas, sin red ni claves
 .venv\Scripts\python -m bopv_assistant.smoke                       # cada modelo y cada clave por separado
 .venv\Scripts\python -m bopv_assistant.ask "¿Qué plazo hay para presentar solicitudes en la convocatoria de ayudas STEAM Euskadi?"
 cd web; npm install; npm run dev                                   # http://localhost:5173
