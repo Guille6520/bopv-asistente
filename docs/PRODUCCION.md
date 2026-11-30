@@ -15,7 +15,7 @@ Núcleo RAG con citas verificadas, abstención medida, guardarraíles, API con l
 | **Revisor de la misma familia que quien responde** | No es independiente (ver [evaluacion.md](evaluacion.md)) | Usar para el revisor un modelo de otra familia y repetir la batería de medición |
 | **Dockerfile sin probar** | Nunca se ha construido ni ejecutado en un contenedor | `docker build` y `docker run` en local con las variables de `DEPLOY.md`; probar `/health` y `/ask` |
 | **Índice construido en la primera petición** | Tras un arranque en frío la primera pregunta tarda minutos y bloquea a las demás | Precargar el índice al arrancar (evento `startup` de FastAPI) y guardar `data/index/` en un disco persistente |
-| **Licencia y datos** | No hay `LICENSE`; las FAQs oficiales de las evaluaciones no tienen licencia verificada | Elegir licencia del código (MIT o Apache-2.0 son las habituales); revisar el aviso legal de cada fuente antes de publicar `faq_oficiales.jsonl`; citar la fuente de los datos del BOPV |
+| **Licencia y datos** | Hecho: licencia MIT, atribución de los datos del BOPV (CC BY 4.0), FAQs oficiales parafraseadas y nombres de particulares sustituidos por marcadores | Revisar cualquier batería nueva con datos personales o textos ajenos antes de publicarla |
 | **Privacidad** | Las preguntas de los visitantes pueden contener datos personales | No publicar trazas de la API; hoy `trace` guarda la pregunta, así que usar un directorio de trazas aparte y con retención limitada para la API, o guardar solo su huella |
 
 ## Pasos, en orden

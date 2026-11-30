@@ -40,7 +40,7 @@ Repetir las evaluaciones (con el corpus de tres meses: ver el README):
 
 1. Poner las claves vigentes en `NVIDIA_API_KEYS` de `.env` y borrar `.env.bak`, que guarda las anteriores.
 2. **Leer las condiciones de uso (*API Trial Terms*) de NVIDIA** antes de publicar una demo con ellas.
-3. **Decidir si el repositorio pasa a público.** Hoy es privado a propósito. Antes de publicarlo: elegir una licencia para el código, revisar el aviso legal de los sitios de los que proceden las FAQs oficiales de `faq_oficiales.jsonl`, y decidir dónde se aloja el vídeo. Con el repositorio público, GitHub Pages publica la web (`pages.yml`, botón «Run workflow»).
+3. **Decidir si el repositorio pasa a público.** Hoy es privado a propósito. Hecho para publicarlo: licencia MIT, preguntas de `faq_oficiales.jsonl` parafraseadas (el aviso legal de euskadi.eus reserva los derechos de sus textos) y nombres de particulares sustituidos por marcadores. Se publicará como repositorio nuevo con el historial reescrito sin esos nombres. Falta decidir dónde se aloja el vídeo. Con el repositorio público, GitHub Pages publica la web (`pages.yml`, botón «Run workflow»).
 4. El secreto `NVIDIA_API_KEYS` en GitHub solo hace falta para la ejecución manual con modelos reales ([DEPLOY.md](DEPLOY.md)).
 
 ## Límites conocidos
