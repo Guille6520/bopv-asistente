@@ -16,7 +16,7 @@ Asistente de preguntas y respuestas sobre el **Boletín Oficial del País Vasco*
 
 **Vídeo de 80 segundos** (pulsa la imagen): una pregunta real, cómo funciona, la web y las cifras medidas, incluidos los fallos.
 
-> Repositorio privado: el código y las evaluaciones se enseñan bajo petición. La web se ejecuta en local con `cd web && npm install && npm run dev`.
+> La web está publicada en [GitHub Pages](https://guille6520.github.io/bopv-asistente/). Para ejecutarla en local: `cd web && npm install && npm run dev`.
 
 ## En 30 segundos
 
