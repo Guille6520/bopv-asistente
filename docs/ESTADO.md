@@ -14,7 +14,7 @@ Qué hay montado, cómo probarlo en 10 minutos, qué depende del propietario y q
 | Anexos en PDF | Implementado y opcional (ver `rag-design.md`) | `bopv_assistant/pdfs.py` |
 | Versión en euskera (respuesta, API `lang`, selector ES/EU en la web, medidor tolerante a declinaciones) | Hecha con modelos gratuitos: 85/112 en su batería; falta probar un modelo de pago y reducir abstenciones | [euskera.md](euskera.md) |
 | Web «La Ventanilla» | Hecha; 10 pruebas de contrato | `web/` |
-| Workflows de GitHub: pruebas en cada subida; despliegue de la web y ejecución con modelos reales, solo manuales | Pruebas verdes en GitHub; Pages no publica mientras el repositorio sea privado | `.github/workflows/` |
+| Workflows de GitHub: pruebas en cada subida; despliegue de la web y ejecución con modelos reales, solo manuales | Pruebas verdes en GitHub; la web está publicada en GitHub Pages | `.github/workflows/` |
 | Dockerfile de la API | Escrito, **no probado** | `Dockerfile` |
 
 ## Probarlo (10 minutos)
@@ -40,7 +40,7 @@ Repetir las evaluaciones (con el corpus de tres meses: ver el README):
 
 1. Poner las claves vigentes en `NVIDIA_API_KEYS` de `.env` y borrar `.env.bak`, que guarda las anteriores.
 2. **Leer las condiciones de uso (*API Trial Terms*) de NVIDIA** antes de publicar una demo con ellas.
-3. **Decidir si el repositorio pasa a público.** Hoy es privado a propósito. Hecho para publicarlo: licencia MIT, preguntas de `faq_oficiales.jsonl` parafraseadas (el aviso legal de euskadi.eus reserva los derechos de sus textos) y nombres de particulares sustituidos por marcadores. Se publicará como repositorio nuevo con el historial reescrito sin esos nombres. Falta decidir dónde se aloja el vídeo. Con el repositorio público, GitHub Pages publica la web (`pages.yml`, botón «Run workflow»).
+3. **Repositorio público desde el 30-11-2026**, con licencia MIT, las preguntas de `faq_oficiales.jsonl` parafraseadas (el aviso legal de euskadi.eus reserva los derechos de sus textos) y el historial reescrito con los nombres de particulares sustituidos por marcadores. La web está en GitHub Pages (`pages.yml`, botón «Run workflow») y el vídeo en `docs/video/`.
 4. El secreto `NVIDIA_API_KEYS` en GitHub solo hace falta para la ejecución manual con modelos reales ([DEPLOY.md](DEPLOY.md)).
 
 ## Límites conocidos
