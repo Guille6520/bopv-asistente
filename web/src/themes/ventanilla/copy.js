@@ -25,7 +25,7 @@ export const theme = {
       h1: 'La Ventanilla',
       motto: '«Aquí no se inventa nada: o consta en el boletín o no consta.»',
       mottoSub: 'Con sello, con fecha y con ficha para cada cosa.',
-      lede: 'Cinco funcionarios leen el Boletín Oficial del País Vasco. Lo que ves es la repetición de trazas reales: quién respondió, con qué proveedor, cuánto tardó y en qué ventanilla bajaron la persiana.',
+      lede: 'Un asistente que responde preguntas sobre el Boletín Oficial del País Vasco citando el texto exacto, o dice que no lo encuentra. Aquí ves ejecuciones reales grabadas: cinco funcionarios, uno por cada paso.',
       modeGameHint: 'ver la oficina',
       plateKicker: 'Lámina I', plateTitle: 'Planta de la oficina', plateSmall: 'cinco ventanillas y un tubo neumático',
       canvasAlt: 'Dibujo de una oficina de funcionarios con cinco ventanillas: registro (ingestor), archivo (retriever), redacción (answerer), intervención (verifier) e inspección (evaluator). Un expediente viaja en cápsula por un tubo neumático y cae a la bandeja de la ventanilla que actúa, donde se sella. La lista de agentes y el pie de lámina describen lo mismo en texto.',

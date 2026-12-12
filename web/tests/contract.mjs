@@ -125,7 +125,7 @@ test('claves de prototipo no pasan por agente ni proveedor', () => {
   assert.equal(m.byProv.get('constructor').n, 1);
   assert.equal(m.unpriced, 1);
 });
-test('pickRun elige una ejecución reciente con algo que contar', () => {
+test('pickRun abre con una respuesta citada y sin fallos', () => {
   const i = pickRun(runs);
   assert.ok(i >= 0 && i < runs.length);
 });

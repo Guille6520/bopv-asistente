@@ -2,8 +2,11 @@ name: Web estática (La Ventanilla)
 
 # Publica web/ en GitHub Pages con las ejecuciones reales grabadas (web/public/data/runs.recorded.json).
 # No necesita claves ni llama a ningún modelo: la web solo reproduce trazas ya guardadas.
-# Solo se lanza a mano: con el repositorio privado, Pages no publica en el plan gratuito y cada subida gastaría minutos de Actions sin resultado.
+# Se lanza al cambiar la web en main, o a mano.
 on:
+  push:
+    branches: [main]
+    paths: ['web/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:

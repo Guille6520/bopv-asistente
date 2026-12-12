@@ -46,12 +46,12 @@ export function normalizeRun(r, dropped = { n: 0 }) {
   return { ...r, run_id: str(r.run_id) ?? started, started_at: started, question: str(r.question), events };
 }
 
-// Ejecución con la que se abre la web: la más reciente que tenga algo que contar (fallo, relevo, abstención o
-// reformulación) entre las últimas 20; si ninguna, la última.
+// Ejecución con la que se abre la web: la primera que responde con cita y sin fallos, para que quien llega
+// vea de un vistazo qué hace el asistente. Si no hay ninguna, la última.
 export function pickRun(runs) {
-  const spicy = (r) => r.events.some((e) => e.status === 'error' || e.status === 'fallback' || e.abstained || e.kind === 'rewrite' || (e.kind === 'support_check' && !e.passed));
-  for (let i = runs.length - 1; i >= Math.max(0, runs.length - 20); i--) if (spicy(runs[i])) return i;
-  return Math.max(0, runs.length - 1);
+  const clean = (r) => r.events.some((e) => e.citations?.length) && !r.events.some((e) => e.status === 'error' || e.abstained);
+  const i = runs.findIndex(clean);
+  return i >= 0 ? i : Math.max(0, runs.length - 1);
 }
 
 export async function loadRuns() {
