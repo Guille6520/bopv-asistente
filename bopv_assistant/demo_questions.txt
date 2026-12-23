@@ -1,4 +1,4 @@
-# Preguntas de demostración del cron diario (una por línea). Sacadas del conjunto de evaluación.
+# Preguntas de demostración de la ejecución manual (daily.py) (una por línea). Sacadas del conjunto de evaluación.
 ¿Qué plazo hay para presentar solicitudes en la convocatoria de ayudas STEAM Euskadi para centros educativos?
 ¿Qué tipo de gravamen se aplica al canon de ocupación de terrenos de dominio público hidráulico según la resolución de la Agencia Vasca del Agua sobre valoraciones de terreno?
 ¿Qué remanente de la convocatoria de ayudas a la fase de identificación de programas de cooperación 2026 de eLankidetza se destina a la convocatoria de acción humanitaria?

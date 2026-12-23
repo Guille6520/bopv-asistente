@@ -1,10 +1,9 @@
-"""Ejecución diaria (cron): descarga el mes actual del BOPV y responde las preguntas de demostración.
+"""Ejecución de demostración (manual): descarga el mes actual del BOPV y responde las preguntas de demostración.
 
 Genera trazas reales en data/traces/ (ingest, retrieval, llm_call, verification, answer) que la web
 convierte en ejecuciones animadas. Uso:  python -m bopv_assistant.daily [--questions N] [--skip-ingest]
 """
 import argparse
-import json
 import time
 from datetime import datetime
 from pathlib import Path
@@ -12,25 +11,21 @@ from pathlib import Path
 import httpx
 
 from . import trace
-from .ingest import LANG, MADRID, fetch_month
+from .ingest import LANG, MADRID, fetch_month, save_month
 
 DEMO_QUESTIONS = Path(__file__).with_name("demo_questions.txt")
 
 
 def ingest_current_month(out: Path) -> None:
     now = datetime.now(MADRID)
-    out.mkdir(parents=True, exist_ok=True)
     run_id = trace.new_run_id()
     with httpx.Client(timeout=60, follow_redirects=True) as client:
         started = time.monotonic()
         records = fetch_month(client, now.year, now.month)
-        path = out / f"{now.year}-{now.month:02d}.{LANG}.jsonl"
-        with path.open("w", encoding="utf-8") as f:
-            for record in records:
-                f.write(json.dumps(record, ensure_ascii=False) + "\n")
+        path = save_month(records, out, now.year, now.month)
         trace.emit(run_id, "ingestor", "ingest", lang=LANG, period=f"{now.year}-{now.month:02d}",
                    acts=len(records), latency_ms=int((time.monotonic() - started) * 1000))
-        print(f"{path}: {len(records)} disposiciones")
+        print(f"{path}: {len(records)} disposiciones" if path else "El mes actual aún no tiene disposiciones publicadas")
 
 
 def load_questions(limit: int) -> list[str]:
@@ -56,7 +51,7 @@ def main() -> int:
             result = answer(question)
             estado = "abstención" if result.abstained else f"{len(result.citations)} citas"
             print(f"[{result.run_id}] {question[:70]} -> {estado}")
-        except Exception as exc:  # un fallo de proveedores no debe tumbar el resto del cron
+        except Exception as exc:  # un fallo de proveedores no debe tumbar el resto de la ejecución
             failures += 1
             print(f"FALLO {question[:70]}: {type(exc).__name__}: {exc}")
     return 1 if questions and failures == len(questions) else 0
