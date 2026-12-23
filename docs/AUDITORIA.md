@@ -57,7 +57,21 @@ Por orden de lo que más aporta:
 5. **Demo en vivo.** El contenedor ya arranca. Falta leer las condiciones de NVIDIA y elegir alojamiento.
 6. **Resumen en inglés** en el README, si interesa el mercado internacional.
 
+## Prueba con modelos reales (23-12-2026)
+
+`main` y la rama a la vez, con las mismas preguntas, claves y corpus (534 disposiciones):
+
+| Prueba | `main` | Rama |
+|---|---|---|
+| Fragmentos recuperados con BM25, 1.054 preguntas | — | idénticos, y en el mismo orden |
+| Las 50 originales, solo BM25, con juez | 49/50 | 48/50 |
+| Las 200 coloquiales, solo BM25 (publicado: 120/200) | 119/200 | 125/200 |
+
+Las diferencias están dentro del ruido (McNemar: p = 1 y p = 0,18): como el código que decide la respuesta es el mismo, no hay que leer el 125 como una mejora. También se probó la descarga real de tres meses, cinco anexos en PDF y la API completa.
+
+La prueba encontró un fallo más, que también está en `main`: NVIDIA tenía caído el modelo de embeddings y lo comunica con un 400 («DEGRADED function cannot be invoked»), el código con el que rechaza un texto. El programa no lo trataba como una caída y, al construir el índice, habría partido cada lote hasta pedir los textos de uno en uno. Ahora se trata como un 503.
+
 ## Lo que no se ha comprobado
 
-- El asistente con claves y modelos reales en esta rama: las pruebas usan proveedores simulados.
+- La configuración por defecto (BM25 + embeddings) de punta a punta: el servicio estaba caído ese día. Ese código solo cambia en cómo reacciona a los fallos.
 - `pypdf` 7 extrae el mismo texto en 25 PDF de muestra, pero con otros espacios (une mejor las palabras partidas). Los anexos están apagados por defecto; si se activan, conviene repetir su batería (11/13).
