@@ -129,7 +129,7 @@ class _NvidiaApi:
         segundos: las búsquedas siguientes fallan al instante (y degradan) en vez de esperar otra vez."""
         import httpx
 
-        from .llm_router import PROVIDERS
+        from .llm_router import PROVIDERS, is_outage
         keys = PROVIDERS["nvidia"].api_keys
         if not keys:
             raise ApiUnavailable("falta NVIDIA_API_KEY para los embeddings o el reranker por API")
@@ -150,6 +150,9 @@ class _NvidiaApi:
                 status = response.status_code
                 if status == 200:
                     return response.json()
+                if is_outage(status, response.text):  # caído para todos: ni otra clave ni otro texto lo arreglan
+                    self._down_until = time.monotonic() + CIRCUIT_OPEN_S
+                    raise ApiUnavailable(f"el modelo está caído: {url}")
                 if status in (400, 413, 422):
                     raise ApiRejected(f"la API rechazó la petición ({status}): {response.text[:200]}")
                 if status in (401, 403):  # esta clave no vale: se prueba la siguiente, sin esperar

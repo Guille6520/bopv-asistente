@@ -82,6 +82,12 @@ CHAINS = {
 }
 
 
+def is_outage(status: int, body: str) -> bool:
+    """NVIDIA avisa de que un modelo está caído con un 400 («DEGRADED function cannot be invoked»), el mismo código con el que
+    rechaza un texto. Hay que mirar el cuerpo: una caída se trata como un 503."""
+    return status == 400 and "DEGRADED" in body
+
+
 class AllProvidersFailed(RuntimeError):
     def __init__(self, role: str, attempts: list[dict], cooling: bool = False):
         self.attempts = attempts
@@ -204,7 +210,7 @@ class LLMRouter:
             raise _CallFailed(f"HTTP {status}", "key", LONG_COOLDOWN_SECONDS)
         if status in (404, 410):
             raise _CallFailed(f"HTTP {status}", "model", LONG_COOLDOWN_SECONDS)
-        if status >= 500:
+        if status >= 500 or is_outage(status, response.text):
             raise _CallFailed(f"HTTP {status}", "model", TRANSIENT_COOLDOWN_SECONDS)
         if status >= 400:  # petición rechazada (p. ej. 400 por filtro de contenido): fallo de esa llamada, no del modelo
             raise _CallFailed(f"HTTP {status}", "call")

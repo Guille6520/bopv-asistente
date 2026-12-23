@@ -241,6 +241,36 @@ def test_success_and_failure_are_traced_under_the_same_model_name(tmp_path, monk
     assert (read(tmp_path)[0]["model"], read(tmp_path)[0]["served_model"]) == ("m", "private/m")
 
 
+DEGRADED = httpx.Response(400, json={"title": "Bad Request", "detail": "Function id 'x': DEGRADED function cannot be invoked"})
+
+
+def test_a_degraded_model_is_an_outage_not_a_rejected_text(monkeypatch):
+    from bopv_assistant.retrieval import ApiEmbedder, ApiUnavailable
+    monkeypatch.setenv("NVIDIA_API_KEYS", "a,b")
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return DEGRADED
+    embedder = ApiEmbedder(client=httpx.Client(transport=httpx.MockTransport(handler)))
+    for _ in range(2):
+        with pytest.raises(ApiUnavailable):
+            embedder.embed([f"texto {i}" for i in range(200)])
+    assert len(calls) == 1  # ni parte el lote en doscientas llamadas ni insiste: abre el circuito
+
+
+def test_the_router_cools_a_degraded_model_and_uses_the_next(tmp_path, monkeypatch):
+    monkeypatch.setenv("K", "clave")
+    monkeypatch.setenv("MS", "roto,sano")
+    provider = Provider("p", "http://x", "K", "M", "m")
+
+    def handler(request):
+        model = json.loads(request.content)["model"]
+        return DEGRADED if model == "roto" else httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+    router = LLMRouter({"answer": ["p"]}, {"p": provider}, httpx.Client(transport=httpx.MockTransport(handler)), tmp_path)
+    assert router.complete("answer", [], agent="x").model == "sano" and router._cooling("p", "roto", 0) > 0
+
+
 # --- resumen de trazas ---
 def test_stats_summarises_and_shows_a_run(tmp_path):
     trace.emit("r1", "answerer", "llm_call", tmp_path, model="m", status="error", error="HTTP 429", latency_ms=10)
