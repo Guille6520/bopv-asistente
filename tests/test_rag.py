@@ -271,7 +271,7 @@ def test_only_the_repair_attempt_turns_thinking_on(index, tmp_path, monkeypatch)
     answers = iter([BAD, GOOD])
     router = scripted_router(tmp_path, monkeypatch, lambda kind, m: next(answers) if kind == "answer" else SUPPORTED)
     answer("¿Qué beca se concede?", index=index, router=router, trace_dir=tmp_path)
-    first, second = [b for b, (k, _) in zip(router.bodies, router.calls) if k == "answer"]
+    first, second = [b for b, (k, _) in zip(router.bodies, router.calls, strict=True) if k == "answer"]
     assert "chat_template_kwargs" not in first and first["max_tokens"] == 1024
     assert second["chat_template_kwargs"] == {"enable_thinking": True} and second["max_tokens"] == 6000
 

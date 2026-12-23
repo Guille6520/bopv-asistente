@@ -93,7 +93,7 @@ def lexical_ranking(chunks: list, queries: list[str], tokenizer) -> np.ndarray:
 
 def cached_vectors(embedder: ApiEmbedder, texts: list[str], kind: str) -> np.ndarray:
     """Vectores de la API guardados en disco: repetir la medición no vuelve a pedirlos."""
-    digest = hashlib.sha1("\n".join([embedder.name, kind, *texts]).encode()).hexdigest()[:16]
+    digest = hashlib.sha1("\n".join([embedder.name, kind, *texts]).encode(), usedforsecurity=False).hexdigest()[:16]
     cache = INDEX_DIR / f"api-{digest}.npy"
     if cache.exists():
         return np.load(cache)
@@ -138,7 +138,7 @@ def rerank_ranking(chunks: list, queries: list[str], rankings: list[np.ndarray],
 
 
 def metrics(rankings: list[np.ndarray], chunks: list, targets: list[str]) -> dict:
-    hits = {k: 0 for k in KS}
+    hits = dict.fromkeys(KS, 0)
     reciprocal = 0.0
     for q, target in enumerate(targets):
         docs = [chunks[i].act_id for i in fuse(rankings, q, max(KS))]

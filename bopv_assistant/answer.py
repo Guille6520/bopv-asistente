@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import trace
 from .llm_router import AllProvidersFailed, LLMRouter
-from .retrieval import ApiEmbedder, ApiReranker, FastEmbedder, HybridIndex, LocalReranker, strip_accents
+from .retrieval import ApiEmbedder, ApiReranker, FastEmbedder, HybridIndex, LocalReranker, NoCorpus, strip_accents
 
 ABSTAIN_TEXT = "No lo encuentro en las disposiciones del BOPV de las que dispongo."
 MIN_QUOTE_WORDS = 4
@@ -189,8 +189,10 @@ def output_problem(answer_text: str, citations: list[Citation], acts: dict[str, 
     return None
 
 
-def rewrite_query(router: LLMRouter, question: str, run_id: str, trace_dir: Path | None = None, lang: str = "es") -> str:
-    """Reformula la pregunta (coloquial, en otro idioma…) como consulta formal. Si el modelo falla, devuelve la original."""
+def rewrite_query(router: LLMRouter, question: str, run_id: str, trace_dir: Path | None = None, lang: str = "es",
+                  degraded_out: list[str] | None = None) -> str:
+    """Reformula la pregunta (coloquial, en otro idioma…) como consulta formal. Si el modelo falla, devuelve la original y lo
+    anota en `degraded_out`: una abstención por ese motivo no debe quedarse un día en la caché."""
     started = time.monotonic()
     try:
         reply = router.complete("answer", [{"role": "system", "content": REWRITE_PROMPT_EU if lang == "eu" else REWRITE_PROMPT},
@@ -200,6 +202,8 @@ def rewrite_query(router: LLMRouter, question: str, run_id: str, trace_dir: Path
         rewritten = lines[0][:300] if lines else question
     except AllProvidersFailed:
         rewritten = question
+        if degraded_out is not None:
+            degraded_out.append("reescritor")
     trace.emit(run_id, "rewriter", "rewrite", trace_dir, original=question, rewritten=rewritten,
                latency_ms=int((time.monotonic() - started) * 1000))
     return rewritten
@@ -242,7 +246,7 @@ def default_index(lang: str = "es") -> HybridIndex:
             glob = os.environ.get("BOPV_DATA_GLOB_EU", DATA_GLOB_EU) if lang == "eu" else os.environ.get("BOPV_DATA_GLOB", DATA_GLOB)
             paths = sorted(Path(".").glob(glob))
             if not paths:
-                raise FileNotFoundError("No hay datos en data/raw; ejecuta primero bopv_assistant.ingest")
+                raise NoCorpus(f"No hay datos en {glob}; ejecuta primero bopv_assistant.ingest")
             # por defecto BM25 + embeddings por API (decisión 29). BOPV_EMBEDDINGS=off deja solo BM25 (decisión 28) y «local» usa
             # MiniLM en la propia máquina. BOPV_RERANK elige el reranker: «off» (por defecto: el de la API de NVIDIA se retiró el
             # 16-nov-2026), «api» el de la API mientras exista, «local» el que corre en la máquina (más lento en CPU, decisión 35)
@@ -252,6 +256,11 @@ def default_index(lang: str = "es") -> HybridIndex:
             reranker = ApiReranker() if rerank in ("api", "on") else LocalReranker() if rerank == "local" else None
             _default_indexes[lang] = HybridIndex.build(paths, embedder, reranker=reranker)
         return _default_indexes[lang]
+
+
+def loaded_indexes() -> dict[str, HybridIndex]:
+    """Índices ya construidos (para las métricas); no construye ninguno."""
+    return dict(_default_indexes)
 
 
 def answer(question: str, *, run_id: str | None = None, index: HybridIndex | None = None,
@@ -271,7 +280,7 @@ def answer(question: str, *, run_id: str | None = None, index: HybridIndex | Non
     def finish(result: AnswerResult) -> AnswerResult:
         if degraded:
             result = replace(result, degraded=True)
-        trace.emit(run_id, "answerer", "answer", trace_dir, question=question, abstained=result.abstained,
+        trace.emit(run_id, "answerer", "answer", trace_dir, question=question, abstained=result.abstained, degraded=degraded,
                    citations=[c.act_id for c in result.citations], latency_ms=int((time.monotonic() - started) * 1000))
         return result
 
@@ -334,7 +343,7 @@ def answer(question: str, *, run_id: str | None = None, index: HybridIndex | Non
         # Segunda oportunidad solo tras una abstención, para no pagar siempre el coste: el reescritor pasa la pregunta
         # (coloquial, en otro idioma…) a vocabulario de boletín y se busca con un contexto mayor, porque las
         # disposiciones muy largas dejan la evidencia fuera de los primeros k.
-        rewritten = rewrite_query(router, question, run_id, trace_dir, lang)
+        rewritten = rewrite_query(router, question, run_id, trace_dir, lang, degraded)
         wider = index.search(f"{question} {rewritten}" if rewritten != question else question, escalate_k,
                              run_id=run_id, trace_dir=trace_dir, degraded_out=degraded)
         if len(wider) > len(hits) or rewritten != question:

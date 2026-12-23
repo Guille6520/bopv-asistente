@@ -33,7 +33,7 @@ def main() -> None:
         if len(keys) > 1:
             for index, key in enumerate(keys, start=1):
                 _try(provider, models[0], key, f"clave {index}/{len(keys)} con {models[0]}")
-        for var, value in zip((provider.model_env + "S", provider.key_env + "S"), saved):
+        for var, value in zip((provider.model_env + "S", provider.key_env + "S"), saved, strict=True):
             if value is None:
                 os.environ.pop(var, None)
             else:

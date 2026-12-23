@@ -1,5 +1,6 @@
-"""Índice local de búsqueda híbrida: BM25 propio + embeddings multilingües locales, fusionados con RRF."""
+"""Índice de búsqueda híbrida: BM25 propio + embeddings (por API o locales), fusionados con RRF, y reranker opcional."""
 import hashlib
+import logging
 import math
 import os
 import re
@@ -15,6 +16,8 @@ import numpy as np
 from . import trace
 from .chunking import Chunk, chunk_acts, load_acts
 
+logger = logging.getLogger(__name__)
+
 EMBED_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 API_EMBED_MODEL = "nvidia/nemotron-3.5-embed-1b"
 RERANK_MODEL = "nvidia/llama-nemotron-rerank-vl-1b-v2"
@@ -25,6 +28,7 @@ RERANK_DEPTH = 30  # cuántos candidatos lee el reranker
 QUERY_BUDGET_S = 10.0  # espera máxima por búsqueda cuando la API falla (antes, hasta 5 minutos)
 BUILD_BUDGET_S = 120.0  # al construir el índice se espera más: es un trabajo de una vez
 CIRCUIT_OPEN_S = 60.0  # tras agotar la espera, tiempo sin volver a intentarlo
+VECTORS_RETRY_S = 300.0  # cada cuánto se reintentan los embeddings de un índice que se construyó sin ellos
 LOCAL_RERANK_MODEL = "BAAI/bge-reranker-v2-m3-int8"  # 0,57 GB, Apache-2.0, multilingüe
 MODELS_DIR = Path("data/modelos")  # dónde se guardan los modelos locales (data/ no se sube a GitHub)
 RRF_K = 60
@@ -96,6 +100,10 @@ class FastEmbedder:
                 self._model = TextEmbedding(self.name)
         vectors = np.array(list(self._model.embed(texts, batch_size=64)), dtype=np.float32)
         return vectors / np.linalg.norm(vectors, axis=1, keepdims=True).clip(min=1e-9)
+
+
+class NoCorpus(FileNotFoundError):
+    """No hay disposiciones descargadas para el idioma pedido."""
 
 
 class ApiRejected(RuntimeError):
@@ -244,11 +252,33 @@ class HybridIndex:
                  cache_dir: Path | None = INDEX_DIR, reranker=None):
         self.chunks, self.acts, self.embedder, self.reranker = chunks, acts, embedder, reranker
         self.bm25 = BM25([tokenize(c.index_text) for c in chunks])
+        self.vectors: np.ndarray | None = None
+        self.lost_vectors = False  # se anota en cada traza
+        self._cache_dir, self._retry_at, self._retry_lock = cache_dir, 0.0, threading.Lock()
+        if embedder and chunks:
+            self._try_vectors()
+
+    def _try_vectors(self) -> None:
         try:
-            self.vectors = self._load_vectors(cache_dir) if embedder and chunks else None
-        except RuntimeError:  # la API de embeddings no responde al construir el índice: se sirve solo con BM25 en vez de caerse
-            self.vectors = None
-        self.lost_vectors = embedder is not None and bool(chunks) and self.vectors is None  # se anota en cada traza
+            self.vectors = self._load_vectors(self._cache_dir)
+            self.lost_vectors = False
+        except Exception as error:  # la API de embeddings no responde: se sirve solo con BM25 en vez de caerse
+            self.lost_vectors = True
+            self._retry_at = time.monotonic() + VECTORS_RETRY_S
+            logger.warning("índice sin embeddings, solo BM25 (%s: %s)", type(error).__name__, str(error)[:200])
+
+    def _recover_vectors(self) -> None:
+        """Si el índice se quedó sin embeddings, lo reintenta en segundo plano: un corte puntual de la API al arrancar no puede
+        dejar la búsqueda degradada hasta el siguiente reinicio. La búsqueda en curso no espera."""
+        if not self.lost_vectors or time.monotonic() < self._retry_at or not self._retry_lock.acquire(blocking=False):
+            return
+
+        def work():
+            try:
+                self._try_vectors()
+            finally:
+                self._retry_lock.release()
+        threading.Thread(target=work, daemon=True, name="embeddings").start()
 
     @classmethod
     def build(cls, paths: list[Path], embedder: Embedder | None = None, cache_dir: Path | None = INDEX_DIR, reranker=None):
@@ -256,7 +286,7 @@ class HybridIndex:
         return cls(chunk_acts(acts), acts, embedder, cache_dir, reranker)
 
     def _load_vectors(self, cache_dir: Path | None) -> np.ndarray:
-        digest = hashlib.sha1(self.embedder.name.encode())
+        digest = hashlib.sha1(self.embedder.name.encode(), usedforsecurity=False)  # solo da nombre al fichero de caché
         for c in self.chunks:
             digest.update(c.chunk_id.encode())
             digest.update(c.index_text.encode())
@@ -276,6 +306,7 @@ class HybridIndex:
                trace_dir: Path | None = None, degraded_out: list[str] | None = None) -> list[tuple[Chunk, float]]:
         """`degraded_out`, si se pasa, recibe las piezas que han fallado en esta búsqueda (p. ej. para no cachear la respuesta)."""
         started = time.monotonic()
+        self._recover_vectors()
         pool = max(top_k * 5, 30)
         lexical = self.bm25.scores(tokenize(query))
         rankings = [[i for i in np.argsort(-lexical)[:pool] if lexical[i] > 0]]
@@ -285,7 +316,8 @@ class HybridIndex:
                 embed_query = getattr(self.embedder, "embed_query", None)  # los modelos por API distinguen consulta de pasaje
                 sims = self.vectors @ (embed_query(query) if embed_query else self.embedder.embed([query])[0])
                 rankings.append(list(np.argsort(-sims)[:pool]))
-            except Exception:  # cualquier fallo de la pieza opcional degrada; BM25 sigue
+            except Exception as error:  # cualquier fallo de la pieza opcional degrada; BM25 sigue
+                logger.warning("búsqueda sin embeddings: %s", type(error).__name__)
                 degraded.append("embeddings")
         fused: Counter = Counter()
         for ranking in rankings:
@@ -298,7 +330,8 @@ class HybridIndex:
                 head = ranked[:RERANK_DEPTH]
                 order = [i for i in dict.fromkeys(order) if 0 <= i < len(head)]
                 ranked = [head[i] for i in order] + [c for i, c in enumerate(head) if i not in set(order)] + ranked[RERANK_DEPTH:]
-            except Exception:  # p. ej. el reranker local no puede descargar su modelo
+            except Exception as error:  # p. ej. el reranker local no puede descargar su modelo
+                logger.warning("búsqueda sin reranker: %s", type(error).__name__)
                 degraded.append("reranker")
         hits = [(self.chunks[i], round(score, 5)) for i, score in ranked[:top_k]]
         if degraded_out is not None:

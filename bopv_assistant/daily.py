@@ -42,7 +42,9 @@ def main() -> int:
 
     if not args.skip_ingest:
         ingest_current_month(args.raw)
-    from .answer import answer  # import diferido: la ingesta no espera a importar el módulo de respuesta; el índice se construye en la primera llamada a answer()
+    from .answer import (
+        answer,  # import diferido: la ingesta no espera a importar el módulo de respuesta; el índice se construye en la primera llamada a answer()
+    )
 
     questions = load_questions(args.questions)
     failures = 0

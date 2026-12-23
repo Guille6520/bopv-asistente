@@ -164,7 +164,8 @@ class LLMRouter:
                         continue
                     result.latency_ms = int((time.monotonic() - started) * 1000)
                     result.attempts = list(attempts)
-                    trace.emit(run_id, agent, "llm_call", self.trace_dir, role=role, provider=name, model=result.model,
+                    trace.emit(run_id, agent, "llm_call", self.trace_dir, role=role, provider=name, model=model,
+                               served_model=result.model if result.model != model else None,  # NVIDIA responde a veces con un alias: contarlo aparte partía en dos los aciertos y los fallos del mismo modelo
                                status="ok" if not attempts else "fallback", error=None, latency_ms=result.latency_ms,
                                prompt_tokens=result.prompt_tokens, completion_tokens=result.completion_tokens,
                                attempt=len(attempts) + 1)
@@ -198,7 +199,7 @@ class LLMRouter:
         status = response.status_code
         if status == 429:
             retry_after = response.headers.get("retry-after", "")
-            raise _CallFailed("HTTP 429", "key", float(retry_after) if retry_after.isdigit() else None)
+            raise _CallFailed("HTTP 429", "key", max(1.0, float(retry_after)) if retry_after.isdigit() else None)  # «Retry-After: 0» es «ya», no «un minuto»
         if status in (401, 403):
             raise _CallFailed(f"HTTP {status}", "key", LONG_COOLDOWN_SECONDS)
         if status in (404, 410):
