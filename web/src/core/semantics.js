@@ -6,7 +6,7 @@ export const STATE_KEYS = ['idle', 'working', 'ok', 'warn', 'error'];
 
 export const nf = new Intl.NumberFormat('es-ES');
 export const ms = (v) => (v == null ? '—' : v >= 1000 ? `${(v / 1000).toFixed(2).replace('.', ',')} s` : `${Math.round(v)} ms`);
-export const usd = (v) => (v == null ? '—' : v < 0.0001 ? '< $0,0001' : `$${v.toFixed(4).replace('.', ',')}`);
+export const usd = (v) => (v == null ? '—' : v === 0 ? '$0' : v < 0.0001 ? '< $0,0001' : `$${v.toFixed(4).replace('.', ',')}`);
 export const pc = (v) => (v == null ? '—' : `${(v * 100).toFixed(0)} %`);
 
 export function describe(ev) {
