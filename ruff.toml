@@ -1,0 +1,13 @@
+line-length = 160
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "B", "UP", "S", "C4", "I"]
+ignore = [
+    "E501",  # los comentarios y los prompts largos se dejan en una línea
+    "S311",  # random solo elige preguntas de evaluación
+    "UP017",
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["S", "E402"]
