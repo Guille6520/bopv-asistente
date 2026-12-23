@@ -1,11 +1,11 @@
 """Anexos en PDF: descarga el PDF oficial de las disposiciones que remiten a él («Véase el .PDF») y añade al texto lo que el HTML no trae."""
 import argparse
 import json
-import re
 import os
+import re
 import time
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 from pypdf import PdfReader
@@ -19,6 +19,7 @@ _NOISE = re.compile(  # cabecera y pie de cada página del boletín: «N.º 152�
     r"^(BOLET[IÍ]N OFICIAL DEL PA[IÍ]S VASCO\b.*|\d{4}/\d+ \(\d+/\d+\)|N\.º \d+|"
     r"(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo) \d{1,2} de \w+ de \d{4})$", re.I)
 MAX_PDF_BYTES = 40_000_000  # un PDF mayor se descarta: se carga entero en memoria y pypdf lo interpreta
+MAX_REDIRECTS = 5
 MIN_DUP_KEY = 8  # una línea más corta que esto (una celda de tabla, «-», «92») se conserva aunque aparezca en el cuerpo
 
 
@@ -48,7 +49,31 @@ def annex_text(pdf: str, record: dict) -> str:
 
 def _is_official_url(url: str) -> bool:
     parsed = urlparse(url)
-    return parsed.scheme == 'https' and (parsed.hostname or '').endswith('euskadi.eus')
+    host = parsed.hostname or ""
+    # el punto importa: sin él «evil-euskadi.eus» también terminaría en «euskadi.eus»
+    return parsed.scheme == "https" and (host == "euskadi.eus" or host.endswith(".euskadi.eus"))
+
+
+def _download(client: httpx.Client, url: str) -> bytes | None:
+    """Descarga un PDF oficial. Cada redirección se comprueba ANTES de seguirla y la descarga se corta al pasar de
+    MAX_PDF_BYTES. Devuelve None si algo no cuadra (otro dominio, otro tipo de contenido, demasiado grande)."""
+    for _ in range(MAX_REDIRECTS + 1):
+        if not _is_official_url(url):
+            return None
+        with client.stream("GET", url, follow_redirects=False, headers={"Accept": "application/pdf"}) as response:
+            if response.is_redirect:
+                url = urljoin(url, response.headers["location"])
+                continue
+            response.raise_for_status()
+            if "pdf" not in response.headers.get("content-type", "").lower():
+                return None
+            body = bytearray()
+            for piece in response.iter_bytes():
+                body += piece
+                if len(body) > MAX_PDF_BYTES:
+                    return None
+            return bytes(body)
+    return None
 
 
 def fetch_pdf(client: httpx.Client, act_id: str, pdf_dir: Path) -> tuple[Path, str] | None:
@@ -60,15 +85,12 @@ def fetch_pdf(client: httpx.Client, act_id: str, pdf_dir: Path) -> tuple[Path, s
     if url is None or not _is_official_url(url):
         return None
     if not dest.exists():
-        response = client.get(url, follow_redirects=True, headers={"Accept": "application/pdf"})
-        response.raise_for_status()
-        if not _is_official_url(str(response.url)):  # una redirección no puede sacarnos de euskadi.eus
-            return None
-        if "pdf" not in response.headers.get("content-type", "").lower() or len(response.content) > MAX_PDF_BYTES:
+        content = _download(client, url)
+        if content is None:
             return None
         pdf_dir.mkdir(parents=True, exist_ok=True)
         temp = dest.with_suffix(".tmp")  # escritura atómica: una interrupción no deja un PDF truncado en la caché
-        temp.write_bytes(response.content)
+        temp.write_bytes(content)
         os.replace(temp, dest)
     return dest, url
 

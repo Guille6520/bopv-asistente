@@ -57,3 +57,32 @@ def test_enrich_record_survives_a_broken_pdf(tmp_path, monkeypatch):
         raise ValueError("pdf corrupto")
     monkeypatch.setattr(pdfs, "pdf_text", boom)
     assert pdfs.enrich_record(RECORD, _client(), tmp_path) == (RECORD, "error: ValueError")
+
+
+def test_only_euskadi_and_its_subdomains_are_official():
+    assert pdfs._is_official_url("https://www.euskadi.eus/a.pdf") and pdfs._is_official_url("https://euskadi.eus/a.pdf")
+    for evil in ("https://evil-euskadi.eus/a.pdf", "https://euskadi.eus.evil.com/a.pdf", "http://www.euskadi.eus/a.pdf",
+                 "https://www.euskadi.eus@evil.com/a.pdf", "file:///etc/passwd"):
+        assert not pdfs._is_official_url(evil), evil
+
+
+def test_a_redirect_outside_euskadi_is_never_requested():
+    asked = []
+
+    def handler(request):
+        asked.append(request.url.host)
+        return httpx.Response(302, headers={"location": "http://169.254.169.254/latest"})
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        assert pdfs._download(client, "https://www.euskadi.eus/a.pdf") is None
+    assert asked == ["www.euskadi.eus"]
+
+
+def test_an_internal_redirect_is_followed_and_a_huge_pdf_is_cut(monkeypatch):
+    def handler(request):
+        if request.url.path == "/a.pdf":
+            return httpx.Response(302, headers={"location": "/b.pdf"})
+        return httpx.Response(200, content=b"x" * 100, headers={"content-type": "application/pdf"})
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        assert pdfs._download(client, "https://www.euskadi.eus/a.pdf") == b"x" * 100
+        monkeypatch.setattr(pdfs, "MAX_PDF_BYTES", 50)
+        assert pdfs._download(client, "https://www.euskadi.eus/a.pdf") is None
