@@ -27,7 +27,7 @@ node scripts/build-runs.mjs --anonymize        # oculta las preguntas (question,
 ```
 Agrupa por `run_id`, ordena por `ts`, ignora líneas inválidas y conserva las últimas `--max` ejecuciones. Todo lo que acaba en `dist/` es público: el script sanea los mensajes de error (claves, URLs, rutas) y recorta los textos largos, pero **no** decide qué preguntas son publicables. Si las trazas incluyen preguntas de visitantes reales, usa `--anonymize` o publica solo las de las baterías de pruebas. Sin carpeta de trazas termina sin error y sin generar nada.
 
-Notas de interpretación: `rewriter` se pinta en el puesto del `retriever`; los agentes desconocidos se ignoran en la escena. `status: fallback` = esa llamada la sirvió el proveedor de reserva. La ejecución que se abre por defecto es la más reciente con algo que contar (fallo, relevo, abstención o reformulación) entre las últimas 20.
+Notas de interpretación: `rewriter` se pinta en el puesto del `retriever`; los agentes desconocidos se ignoran en la escena. `status: fallback` = esa llamada la sirvió el proveedor de reserva. La ejecución que se abre por defecto es la primera que responde con cita y sin fallos (`pickRun`).
 
 ## Modos
 - **Juego**: la escena y un subtítulo en texto narran cada paso.
@@ -37,7 +37,7 @@ Notas de interpretación: `rewriter` se pinta en el puesto del `retriever`; los 
 `?run=10&mode=eng&agent=evaluator&ff=14`: índice de ejecución, modo, agente y segundos de simulación a avanzar (máximo 600; la reproducción queda en pausa).
 
 ## Pregunta al asistente
-Copia `.env.example` a `.env.local` y define `VITE_API_URL` (POST `<VITE_API_URL>/ask` con `{question}` → `{text, abstained, citations[{act_id, quote}]}`; responde 429 si se agota el límite del servidor). La respuesta se normaliza antes de pintarla y la petición tiene un tiempo máximo de 30 s. `VITE_DAILY_LIMIT` (por defecto 5) es solo el contador mostrado, guardado en `localStorage` por día local: no es una protección real. Sin `VITE_API_URL` se muestra una respuesta de demostración marcada como EJEMPLO.
+Copia `.env.example` a `.env.local` y define `VITE_API_URL` (POST `<VITE_API_URL>/ask` con `{question}` → `{text, abstained, citations[{act_id, quote}]}`; responde 429 si se agota el límite del servidor). La respuesta se normaliza antes de pintarla y la petición espera como mucho 3 minutos (una de cada ocho respuestas medidas pasa de 30 s). `VITE_DAILY_LIMIT` (por defecto 5) es solo el contador mostrado, guardado en `localStorage` por día local: no es una protección real. Sin `VITE_API_URL` no se inventa una respuesta: se ofrece reproducir la ejecución grabada más parecida.
 
 **Privacidad**: con `VITE_API_URL` configurada, la pregunta sale del navegador hacia ese servidor y de ahí a un modelo de lenguaje externo; la página lo dice junto al formulario. Sin ella, no sale nada. El `connect-src` de la política CSP de la compilación incluye solo ese origen.
 
@@ -57,14 +57,13 @@ src/
     ventanilla/           copy.js (textos), crew.js, states.js, palette.js, sprites.js, scene.js
   style.css               estilos base
   ventanilla.css          sobrescribe los tokens para La Ventanilla (:root[data-tema="ventanilla"])
-public/boot.js            fija data-tema antes del primer pintado
 ```
 **Contrato de un tema** (`src/core/theme-contract.js`): `id`, `label`, `meta {title, description, themeColor}`, `copy` (`crew` con los 5 agentes, `states` con los 5 estados, `strings`, `quip()`, textos de escalada/fin/abstención) y `createScene(host, hooks, opts)` que devuelve `{load, restart, play, pause, toggle, playing, done, setSpeed, select, advance, dispose, reduced}`. Los ganchos son `onSelect, onState, onRestart, onStep, onResult, onEnd`. El contrato de datos no cambia (`docs/contracts.md` §1, §4 y §5).
 
 La escena usa `core/player.js`.
 
 ### Añadir un tema
-Crea `src/themes/<id>/copy.js` (textos) e `index.js` (`{...theme, createScene}`), regístralo en `src/themes/index.js`, añade sus tokens CSS bajo `:root[data-tema="<id>"]` y permite el valor en `public/boot.js`. `npm test` valida el contrato.
+Crea `src/themes/<id>/copy.js` (textos) e `index.js` (`{...theme, createScene}`), regístralo en `src/themes/index.js`, añade sus tokens CSS bajo `:root[data-tema="<id>"]`. `npm test` valida el contrato.
 
 ### Cambiar paleta y tipografías
 - Tokens de `src/ventanilla.css` y la paleta `P` de `src/themes/ventanilla/palette.js` (los nombres `--rust` y `--green` se conservan por compatibilidad; ahí son el granate y el azul de tampón).

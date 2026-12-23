@@ -13,6 +13,7 @@ const PRICES = {
   'nvidia/nemotron-3-super-120b-a12b': [0, 0],
   'nvidia/nemotron-3.5-lightning-30b-a3b': [0, 0],
   'nvidia/nemotron-3.5-super-vl-120b-a12b': [0, 0],
+  'private/nvidia/nemotron-3.5-super-120b-a12b': [0, 0], // alias con el que responde el anterior (trazas de antes de guardar served_model)
   'nvidia/nemotron-3-ultra-550b-a55b': [0, 0],
   'stepfun-ai/step-5-preview': [0, 0],
 };

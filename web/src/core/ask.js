@@ -5,6 +5,9 @@
 const API = import.meta.env.VITE_API_URL || '';
 // VITE_API_URL puede ser la raíz de la API (https://mi-api.example) o el endpoint completo (…/ask).
 const ENDPOINT = API.replace(/\/+$/, '').replace(/\/ask$/, '') + '/ask';
+// Una de cada ocho respuestas medidas pasa de 30 s (la pregunta difícil se reformula y se reintenta razonando): cortar antes
+// tiraba una respuesta que el servidor ya había pagado y descontado del cupo.
+const TIMEOUT_MS = 180_000;
 export const DAILY_LIMIT = Number(import.meta.env.VITE_DAILY_LIMIT || 5);
 const KEY = 'bopv.ask';
 // día local del visitante (no UTC): el contador se reinicia a medianoche de su reloj
@@ -47,13 +50,13 @@ export async function ask(question, lang = 'es') {
   if (!remaining()) return { error: 'Has alcanzado el límite diario. Vuelve mañana.' };
   if (!API) return { demo: true }; // sin API no se gasta cupo ni se finge una respuesta
   try {
-    const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, lang }), signal: AbortSignal.timeout(30000) });
+    const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ question, lang }), signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (r.status === 429 || r.status === 503) {
       // El servidor explica el motivo (límite del visitante, cupo global o modelos gratuitos saturados).
       const detail = (await r.json().catch(() => ({}))).detail;
       return { error: typeof detail === 'string' && detail ? detail : 'El servidor no puede responder ahora mismo. Vuelve más tarde.' };
     }
-    if (r.status === 422) {
+    if (r.status === 413 || r.status === 422) {
       const detail = (await r.json().catch(() => ({}))).detail;
       return { error: typeof detail === 'string' && detail ? detail : 'La pregunta no es válida: escribe al menos cinco caracteres.' };
     }

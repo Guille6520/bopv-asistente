@@ -173,8 +173,10 @@ $('#ask-form').addEventListener('submit', async (e) => {
   if (!q) return;
   $('#ask-btn').disabled = true;
   answerEl.innerHTML = '<p class="muted">Componiendo la respuesta…</p>';
+  const slow = setTimeout(() => { answerEl.innerHTML = '<p class="muted">Sigue buscando: las preguntas difíciles pueden tardar uno o dos minutos…</p>'; }, 12_000);
   try {
     const r = await ask(q, $('#lang').value);
+    clearTimeout(slow);
     if (r.error) answerEl.innerHTML = `<p class="err">${esc(r.error)}</p>`;
     else if (r.demo) {
       const i = closestRun(q, runs);
@@ -194,6 +196,7 @@ $('#ask-form').addEventListener('submit', async (e) => {
   } catch (err) {
     answerEl.innerHTML = `<p class="err">No se pudo mostrar la respuesta (${esc(err?.message ?? err)}).</p>`;
   } finally {
+    clearTimeout(slow);
     renderQuota();
   }
 });
