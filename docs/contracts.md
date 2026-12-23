@@ -15,14 +15,16 @@ Un evento JSON por línea. Los escribe `bopv_assistant.trace.emit`. Campos comun
 
 Campos por tipo de evento:
 
-- `llm_call`: `role` (`answer` o `eval`), `provider`, `model`, `status` (`ok`, `fallback` o `error`), `error` (texto o null), `latency_ms`, `prompt_tokens`, `completion_tokens`, `attempt`.
+- `llm_call`: `role` (`answer` o `eval`), `provider`, `model`, `status` (`ok`, `fallback` o `error`), `error` (texto o null), `latency_ms`, `prompt_tokens`, `completion_tokens`, `attempt`. `model` es el modelo pedido; si el proveedor responde con otro nombre, va en `served_model`.
 - `ingest`: `lang`, `period` (`AAAA-MM`), `acts` (disposiciones descargadas), `latency_ms`. Lo emite `bopv_assistant.daily`.
-- `retrieval`: `query`, `top_k`, `latency_ms`, `hits`: lista de `{ "act_id", "chunk_id", "score" }`.
+- `retrieval`: `query`, `top_k`, `degraded` (piezas que fallaron: `embeddings`, `reranker`), `latency_ms`, `hits`: lista de `{ "act_id", "chunk_id", "score" }`.
 - `rewrite`: `original`, `rewritten`, `latency_ms`. Lo emite el agente `rewriter` (reformula la pregunta tras una abstención).
 - `support_check`: `passed` (bool), `reason`, `latency_ms`. Lo emite el agente `verifier`: un segundo modelo comprueba que los extractos respaldan la respuesta y que esta contesta lo preguntado.
 - `verification`: `claims_total`, `claims_supported`, `passed` (bool), `latency_ms`.
-- `answer`: `question`, `abstained` (bool), `citations`: lista de `act_id`, `latency_ms`.
+- `answer`: `question`, `abstained` (bool), `citations`: lista de `act_id`, `degraded` (piezas que fallaron en la respuesta), `latency_ms`.
 - `eval_result`: `question_id`, `correct` (bool), `citation_ok` (bool), `abstained` (bool), `notes`.
+
+La API pública escribe en `data/traces_api` con los textos del visitante sustituidos por su longitud ([observabilidad.md](observabilidad.md)).
 
 Los campos que no apliquen se omiten. Los consumidores deben ignorar campos desconocidos.
 
@@ -31,17 +33,18 @@ Los campos que no apliquen se omiten. Los consumidores deben ignorar campos desc
 Módulo `bopv_assistant.answer`, función:
 
 ```python
-def answer(question: str, *, run_id: str | None = None) -> AnswerResult
+def answer(question: str, *, run_id: str | None = None, lang: str | None = None) -> AnswerResult
 ```
 
 (Acepta además `index`, `router`, `trace_dir`, `top_k` y `escalate_k`, pensados para las pruebas.)
 
 `AnswerResult` es un dataclass con:
 
-- `text: str`: respuesta en castellano.
+- `text: str`: respuesta, en castellano o en euskera según `lang`.
 - `abstained: bool`: `True` si no hay respaldo en el texto y responde que no lo encuentra.
 - `citations: list[Citation]`, con `Citation(act_id: str, quote: str)`. `act_id` tiene el formato del BOPV (`2026/09/3901`).
 - `run_id: str`.
+- `degraded: bool`: alguna pieza falló y la respuesta puede ser peor; la API no la guarda en caché.
 
 Cualquier respuesta con `abstained=False` debe tener al menos una cita. Todas las llamadas al modelo pasan por `bopv_assistant.llm_router.LLMRouter`; nada llama a un proveedor directamente.
 
@@ -51,7 +54,7 @@ Cualquier respuesta con `abstained=False` debe tener al menos una cita. Todas la
 
 ## 4. Datos para la web
 
-La web estática lee `web/public/data/runs.json`, que se genera a partir de las trazas: lista de ejecuciones, cada una con sus eventos ordenados por `ts`. Mientras no haya trazas reales, la web usa `web/public/data/runs.sample.json` con el mismo formato.
+La web estática lee `web/public/data/runs.json`, que se genera a partir de las trazas: lista de ejecuciones, cada una con sus eventos ordenados por `ts`. Si no existe, usa las ejecuciones grabadas (`runs.recorded.json`, las de la web publicada) y, en último caso, las de ejemplo (`runs.sample.json`).
 
 ## 5. Temas de la web (solo interfaz)
 

@@ -1,6 +1,6 @@
 # De prototipo a producción
 
-Hoy BOPV Asistente es un **prototipo medido**: el núcleo está probado (84 pruebas) y evaluado, pero no hay nada desplegado de cara al público. Este documento dice qué falta para una puesta en producción responsable, en el orden en que conviene hacerlo. «Producción» aquí significa una API pública estable con la web conectada, no un servicio con garantías contractuales.
+Hoy BOPV Asistente es un **prototipo medido**: el núcleo está probado y evaluado, pero no hay nada desplegado de cara al público. Este documento dice qué falta para una puesta en producción responsable, en el orden en que conviene hacerlo. «Producción» aquí significa una API pública estable con la web conectada, no un servicio con garantías contractuales.
 
 ## Lo que ya está
 
@@ -13,10 +13,10 @@ Núcleo RAG con citas verificadas, abstención medida, guardarraíles, API con l
 | **Condiciones de la capa gratuita de NVIDIA** | Es un servicio de prueba (*API Trial Terms*): no está pensado para atender tráfico público | Leer los términos y pasar a un proveedor de pago compatible con la API de OpenAI: basta una línea en `PROVIDERS` de `llm_router.py` y su nombre en `CHAINS` |
 | **Sin segundo proveedor** | Si cambia la capa gratuita (ya ha cambiado el catálogo varias veces), no hay plan B | Configurar dos proveedores en la cadena; el router ya hace el respaldo |
 | **Revisor de la misma familia que quien responde** | No es independiente (ver [evaluacion.md](evaluacion.md)) | Usar para el revisor un modelo de otra familia y repetir la batería de medición |
-| **Dockerfile sin probar** | Nunca se ha construido ni ejecutado en un contenedor | `docker build` y `docker run` en local con las variables de `DEPLOY.md`; probar `/health` y `/ask` |
-| **Índice construido en la primera petición** | Tras un arranque en frío la primera pregunta tarda minutos y bloquea a las demás | Precargar el índice al arrancar (evento `startup` de FastAPI) y guardar `data/index/` en un disco persistente |
+| **Contenedor sin probar con claves** | La CI lo construye y lo arranca, pero sin claves: nunca ha contestado una pregunta | Arrancarlo con las variables de `DEPLOY.md` y probar `/ask` |
+| **Índice en disco efímero** | Se carga en segundo plano al arrancar, pero sin disco persistente cada reinicio vuelve a pedir los embeddings de todo el corpus | Guardar `data/index/` en un disco persistente |
 | **Licencia y datos** | Hecho: licencia MIT, atribución de los datos del BOPV (CC BY 4.0), FAQs oficiales parafraseadas y nombres de particulares sustituidos por marcadores | Revisar cualquier batería nueva con datos personales o textos ajenos antes de publicarla |
-| **Privacidad** | Las preguntas de los visitantes pueden contener datos personales | No publicar trazas de la API; hoy `trace` guarda la pregunta, así que usar un directorio de trazas aparte y con retención limitada para la API, o guardar solo su huella |
+| **Privacidad** | Las preguntas de los visitantes pueden contener datos personales | Hecho para las trazas: la API no guarda la pregunta y las borra a los 30 días ([observabilidad.md](observabilidad.md)). Falta un aviso legal si se abre al público: la pregunta sí viaja al proveedor del modelo |
 
 ## Pasos, en orden
 
@@ -28,7 +28,7 @@ Núcleo RAG con citas verificadas, abstención medida, guardarraíles, API con l
 
 **Fase 4: calidad antes de abrir (1 día).** Con el corpus actualizado (`ingest` del mes en curso y de los anteriores, y `pdfs` si se quieren los anexos), repetir la batería de las 50 y la de generalización con el modelo de producción. Criterio propuesto para abrir: las 50 sin bajar de 47/50 y la exactitud en las preguntas con respuesta de la generalización sin bajar de 80 %; si no se cumple, no se abre. Guardar el informe en `data/eval/history/`.
 
-**Fase 5: apertura con límites y vigilancia.** Abrir primero a un grupo pequeño con el límite diario por visitante activo. Vigilar: tasa de respuestas 503 (modelos saturados), tasa de abstención, latencia p95 y gasto diario, con alertas en la plataforma. Revisar semanalmente una muestra de respuestas que no sean abstención para detectar el fallo conocido (pregunta general contestada con un caso concreto).
+**Fase 5: apertura con límites y vigilancia.** Abrir primero a un grupo pequeño con el límite diario por visitante activo. Vigilar: tasa de respuestas 503 (modelos saturados), tasa de abstención, latencia p95 y gasto diario, con las métricas y alertas de [observabilidad.md](observabilidad.md). Revisar semanalmente una muestra de respuestas que no sean abstención para detectar el fallo conocido (pregunta general contestada con un caso concreto).
 
 **Operación continua.** Reingesta diaria de los boletines nuevos (un trabajo programado o el arranque del contenedor, que ya descarga el mes en curso); repetir las evaluaciones tras cada cambio de modelo, de prompt o de corpus; mantener actualizada la lista de modelos con `python -m bopv_assistant.smoke`.
 
@@ -37,4 +37,4 @@ Núcleo RAG con citas verificadas, abstención medida, guardarraíles, API con l
 - No comprueba si una norma sigue vigente (el campo `state` de la API de Open Data Euskadi podría ayudar y no se usa).
 - Una respuesta con cita es una ayuda para localizar el texto oficial, no un asesoramiento: la fuente es el boletín.
 - No hay autenticación ni cuentas: el control de abuso es por IP y por tope global, que con SQLite en un solo proceso es suficiente para una demo, no para mucho tráfico.
-- Solo castellano y solo Euskadi.
+- Solo Euskadi, en castellano y en euskera (el euskera se abstiene más).

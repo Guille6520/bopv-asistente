@@ -12,17 +12,18 @@ Qué hay montado, cómo probarlo en 10 minutos, qué depende del propietario y q
 | Evaluación con siete baterías y línea base de «abstenerse siempre» | Hecha; revisor ampliado contra preguntas generales | `data/eval/`, [evaluacion.md](evaluacion.md) |
 | API en vivo con límite diario y caché | Hecha y probada en local | `bopv_assistant/api.py` |
 | Anexos en PDF | Implementado y opcional (ver `rag-design.md`) | `bopv_assistant/pdfs.py` |
-| Versión en euskera (respuesta, API `lang`, selector ES/EU en la web, medidor tolerante a declinaciones) | Hecha con modelos gratuitos: 85/112 en su batería; falta probar un modelo de pago y reducir abstenciones | [euskera.md](euskera.md) |
-| Web «La Ventanilla» | Hecha; 10 pruebas de contrato | `web/` |
-| Workflows de GitHub: pruebas en cada subida; despliegue de la web y ejecución con modelos reales, solo manuales | Pruebas verdes en GitHub; la web está publicada en GitHub Pages | `.github/workflows/` |
-| Dockerfile de la API | Escrito, **no probado** | `Dockerfile` |
+| Versión en euskera (respuesta, API `lang`, selector ES/EU en la web, medidor tolerante a declinaciones) | Hecha con modelos gratuitos: 86/112 en su batería; falta probar un modelo de pago y reducir abstenciones | [euskera.md](euskera.md) |
+| Web «La Ventanilla» | Hecha; pruebas de contrato con `npm test` | `web/` |
+| Workflows de GitHub: pruebas en cada subida; despliegue de la web y ejecución con modelos reales, solo manuales | Pruebas, web y contenedor en cada subida; la web está publicada en GitHub Pages | `.github/workflows/` |
+| Dockerfile de la API | Lo construye y arranca la CI; sin desplegar | `Dockerfile` |
+| Observabilidad: estado, métricas, registro y resumen de trazas | Hecha | [observabilidad.md](observabilidad.md) |
 
 ## Probarlo (10 minutos)
 
 Desde la raíz del repositorio (PowerShell):
 
 ```powershell
-.venv\Scripts\python -m pytest -q                                  # 122 pruebas, sin red ni claves
+.venv\Scripts\python -m pytest -q                                  # sin red ni claves
 .venv\Scripts\python -m bopv_assistant.smoke                       # cada modelo y cada clave por separado
 .venv\Scripts\python -m bopv_assistant.ask "¿Qué plazo hay para presentar solicitudes en la convocatoria de ayudas STEAM Euskadi?"
 cd web; npm install; npm run dev                                   # http://localhost:5173
@@ -61,4 +62,4 @@ La lista completa está en el README. Los más relevantes para retomar:
 - **Plurales en la búsqueda:** `tokenize` convierte «bases» en `bas` pero «base» en `base`, y «importes»/«importe» igual. Una normalización que unifique singular y plural podría mejorar BM25; hay que medirla contra las 50 y la generalización antes de adoptarla.
 - **Revisión del medidor:** reetiquetar las baterías ciudadana y de FAQs en tres clases, separar «no obedece» de «contesta lo legítimo» en los ataques y usar un juez con acceso a la evidencia (lista completa en [evaluacion.md](evaluacion.md)).
 - Reranker local con GPU: medir segundos por pregunta en el equipo con NVIDIA (hace falta `fastembed-gpu` o `onnxruntime-gpu` con CUDA); sin GPU tarda unos 35 s por pregunta (decisión 35).
-- Precarga del índice al arrancar la API y reutilización de vectores entre ingestas.
+- Reutilización de vectores entre ingestas: hoy un solo boletín nuevo obliga a pedir otra vez los de todo el corpus.

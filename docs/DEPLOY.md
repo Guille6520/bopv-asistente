@@ -27,7 +27,7 @@ git push -u origin main
 ## 2. Secreto y Pages
 
 1. Settings → Pages → Source: **GitHub Actions**. Con eso basta para publicar la web grabada (workflow `pages.yml`).
-2. (Opcional, solo para ejecutar con modelos reales) Settings → Secrets and variables → Actions → **New repository secret**: nombre `NVIDIA_API_KEYS`, valor las claves separadas por comas. Después Actions → «Ejecución con modelos reales (manual)» → **Run workflow**. Tarda unos 10-20 minutos la primera vez (descarga el modelo de embeddings y construye el índice) y gasta el cupo gratuito de las claves.
+2. (Opcional, solo para ejecutar con modelos reales) Settings → Secrets and variables → Actions → **New repository secret**: nombre `NVIDIA_API_KEYS`, valor las claves separadas por comas. Después Actions → «Ejecución con modelos reales (manual)» → **Run workflow**. Tarda unos 10-20 minutos la primera vez (pide los embeddings del corpus y construye el índice) y gasta el cupo gratuito de las claves.
 3. (Opcional, cuando exista la API) pestaña *Variables* → `VITE_API_URL` con la URL pública de la API.
 
 ## 3. API en vivo (opcional)
@@ -44,18 +44,21 @@ Variables de entorno de la API:
 |---|---|---|
 | `NVIDIA_API_KEYS`, `NVIDIA_MODELS`, `NVIDIA_MODELS_EVAL` | — | Claves y modelos (igual que en `.env`) |
 | `NVIDIA_MODEL_PARAMS` | — | JSON por modelo para apagar el razonamiento (ver `.env.example`). **Imprescindible**: sin él los modelos con razonamiento gastan el tope de tokens y devuelven respuestas vacías |
-| `DAILY_LIMIT_PER_IP` | 5 | Preguntas al día por visitante (se guarda solo un hash de la IP) |
+| `DAILY_LIMIT_PER_IP` | 5 | Preguntas al día por visitante (se guarda un hash de la IP con una sal que cambia cada día) |
 | `DAILY_LIMIT_GLOBAL` | 300 | Tope diario total: protege las cuotas gratuitas |
 | `CACHE_TTL_HOURS` | 24 | Una pregunta repetida se sirve de caché y no gasta cupo |
 | `TRUST_PROXY` | no | Pon `1` solo si hay un proxy de confianza delante (Hugging Face Spaces, Cloudflare): entonces se usa la IP de `X-Forwarded-For`. Sin esto la cabecera se ignora (cualquiera podría falsearla) |
 | `ALLOWED_ORIGINS` | localhost | Orígenes CORS permitidos: pon la URL de tu web |
 | `API_DB_PATH` | `data/api.sqlite` | Contadores y caché |
+| `MAX_CONCURRENT` | 8 | Preguntas a la vez; las demás reciben un 503 sin gastar cupo |
+| `BOPV_MONTHS`, `BOPV_EU` | 3, no | (Docker) Meses de boletín que se descargan al arrancar; `BOPV_EU=1` añade el corpus en euskera. Sin él, las preguntas en euskera reciben un 503 |
+| `METRICS_TOKEN` | — | Activa `/metrics`. Esta y el resto de variables de vigilancia: [observabilidad.md](observabilidad.md) |
 
-La API necesita los datos (`data/raw/`) y el índice (`data/index/`, se construye en la primera pregunta). El `Dockerfile` ya descarga el mes actual al arrancar y sirve la API; sin Docker, ejecuta antes `python -m bopv_assistant.ingest --year AAAA --month M`. Los alojamientos gratuitos suelen borrar el disco al reiniciar, por eso el arranque lo reconstruye.
+La API necesita los datos (`data/raw/`) y el índice (`data/index/`). El `Dockerfile` descarga al arrancar los últimos tres meses, el tamaño de corpus con el que se midió, y la API construye el índice en segundo plano: `/ready` responde 503 hasta que termina. Sin Docker, ejecuta antes `python -m bopv_assistant.ingest --last-months 3`. Los alojamientos gratuitos suelen borrar el disco al reiniciar, por eso el arranque lo reconstruye.
 
 ## Antes de publicar
 
-- **Privacidad:** las trazas contienen la pregunta (`answer.question`, `retrieval.query`). Publica solo trazas de la ejecución con tus preguntas (preguntas tuyas de demostración), nunca las de la API en vivo, que llevan preguntas de visitantes. El workflow diario ya las separa porque corre en su propia máquina.
+- **Privacidad:** las trazas contienen la pregunta (`answer.question`, `retrieval.query`). Publica solo trazas de la ejecución con tus preguntas (preguntas tuyas de demostración), nunca las de la API en vivo, que llevan preguntas de visitantes. La API las escribe aparte (`data/traces_api`) y sin el texto; el workflow manual corre en su propia máquina.
 - Lee los términos de uso del servicio de prueba de NVIDIA (*API Trial Terms*) para confirmar que una demo pública de portafolio entra.
 - Comprueba que `data/eval/report.md` refleja una ejecución real y que conoces la validación de cada batería (ver `docs/evaluacion.md`).
 - Rota las claves que hayan pasado por un chat, un commit o una captura.

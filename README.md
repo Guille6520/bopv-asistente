@@ -8,13 +8,11 @@ Asistente de preguntas y respuestas sobre el **Boletín Oficial del País Vasco*
 
 **Demo:** [La Ventanilla en GitHub Pages](https://guille6520.github.io/bopv-asistente/) (reproduce ejecuciones reales grabadas; el asistente en vivo necesita la API).
 
-**Ver:** [Cómo se mide](docs/evaluacion.md) · [Decisiones de diseño](docs/decisiones.md) · [Diseño del RAG](docs/rag-design.md) · [La web (en local)](web/README.md) · [Estado y pendientes](docs/ESTADO.md) · [Hacia producción](docs/PRODUCCION.md) · [Euskera: resultados y plan](docs/euskera.md)
+**Ver:** [Cómo se mide](docs/evaluacion.md) · [Decisiones de diseño](docs/decisiones.md) · [Diseño del RAG](docs/rag-design.md) · [La web (en local)](web/README.md) · [Estado y pendientes](docs/ESTADO.md) · [Hacia producción](docs/PRODUCCION.md) · [Observabilidad](docs/observabilidad.md) · [Euskera: resultados y plan](docs/euskera.md)
 
 [![Vídeo de 80 segundos: qué hace, cómo funciona y qué mide](docs/video/portada.png)](docs/video/bopv-asistente.mp4)
 
 **Vídeo de 80 segundos** (pulsa la imagen): una pregunta real, cómo funciona, la web y las cifras medidas, incluidos los fallos.
-
-> La web está publicada en [GitHub Pages](https://guille6520.github.io/bopv-asistente/). Para ejecutarla en local: `cd web && npm install && npm run dev`.
 
 ## En 30 segundos
 
@@ -51,7 +49,7 @@ También: 40/40 preguntas fuera del corpus sin inventar respuesta y ninguno de 7
 BOPV (API abierta) ─> ingesta ─> chunking por artículos ─> índice híbrido (BM25 + embeddings) [─> reranker opcional]
 pregunta ─> saneado ─> recuperación (14 fragmentos) ─> LLM ─> verificador de citas ─> revisor ─> respuesta o abstención
                    └──────────── cada paso escribe una traza JSONL (data/traces/) ───────────────┘
-trazas ─> web/ (La Ventanilla: modo juego y modo ingeniero)      evaluación: baterías + medidor
+trazas ─> web/ (La Ventanilla) · métricas · resumen por consola      evaluación: baterías + medidor
 ```
 
 Las decisiones, con la alternativa descartada y la evidencia: [docs/decisiones.md](docs/decisiones.md).
@@ -63,7 +61,7 @@ Las decisiones, con la alternativa descartada y la evidencia: [docs/decisiones.m
 ```powershell
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
-.venv\Scripts\python -m pytest -q          # 122 pruebas, sin red ni claves
+.venv\Scripts\python -m pytest -q          # sin red ni claves
 cd web; npm install; npm run dev           # http://localhost:5173
 ```
 

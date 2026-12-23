@@ -187,7 +187,7 @@ Riesgo: corregir el criterio después de ver los resultados puede sesgar a favor
 ## Observabilidad y despliegue
 
 **20. Trazas JSONL con un contrato fijo ([contracts.md](contracts.md)).**
-Alternativa: logs de texto o un servicio de observabilidad. Motivo: un evento JSON por línea es legible sin herramientas, lo consume la web tal cual y permite reconstruir qué hizo cada agente, con proveedor, modelo, latencia y tokens. Es la parte de observabilidad del proyecto.
+Alternativa: logs de texto o un servicio de observabilidad. Motivo: un evento JSON por línea es legible sin herramientas, lo consume la web tal cual y permite reconstruir qué hizo cada agente, con proveedor, modelo, latencia y tokens. Las métricas, el resumen por consola y la web salen de esos mismos eventos ([observabilidad.md](observabilidad.md)); la API pública los guarda sin el texto del visitante.
 
 **21. Web estática, sin backend (Vite + PixiJS), con la API como extra opcional.**
 Alternativa: una aplicación con servidor. Motivo: coste por visitante casi cero y la web sigue funcionando si la API cae, porque reproduce ejecuciones guardadas. Las tipografías se instalan en local en vez de pedirlas a un CDN. Lo que escribe el modelo se escapa antes de pintarlo.
